@@ -90,6 +90,11 @@ Les 16 touches blanches sont les 16 pas.
 Dix kicks longs et lourds, à la fin des kicks du potard `PRESETS` : GROS GRAS, ENCLUME, SOUS SOL, GRAS SCIE, PAVE, PILON, GROGNE, BULLDOZER, PLI GRAS, MAMMOUTH.
 Trop long pour ta basse : `EDIT`, page CORPS, baisse LONGUEUR (`K2`). Plus sale : page DISTORSIONS.
 
+### Les subs dub
+
+Six subs à la fin des basses du potard `PRESETS` : SUB DUB, SUB ROND, SUB STEPPER, SUB TUBE, WOBBLE DUB, SUB GLISSE. Ils se creusent à chaque kick.
+Vitesse du WOBBLE DUB : `LFO`, page LFO 1, CALÉ (`K2`).
+
 ### Les synthés
 
 Sept sons sont faits pour les mélodies : SUPER SCIE, PLUCK CARRE, NAPPE DOUCE, LEAD TRIANGLE, ORGUE RAVE, LEAD MENTAL, CLOCHE DOUCE. Dans un projet vide, STAB et LEAD en ont déjà un.

@@ -14,12 +14,12 @@
 
 - **12 pistes** : deux kicks, caisses, charleys, percussion, samples, acid, basse, stab et lead.
 - **16 patterns** de 64 pas au plus, avec roulements, conditions, décalages, et un réglage différent possible sur chaque pas.
-- **62 sons d'usine**, dont 24 kicks, à base de quatre sinus en FM. Chaque sinus peut devenir triangle, scie ou carré.
+- **68 sons d'usine**, dont 24 kicks et 17 basses, à base de quatre sinus en FM. Chaque sinus peut devenir triangle, scie ou carré.
 - **Du live** : mutes, drops avec montée, stutter, filtre DJ, sidechain sur le kick.
 - **Tes samples** : 32 au plus, 15,8 secondes en tout, envoyés par USB depuis une page web.
 - **Un mode song** et un morceau de démonstration.
 
-Écoute : [dix kicks gras à la suite](sons/kicks-gras.wav) (baisse le volume avant).
+Écoute : [dix kicks gras](sons/kicks-gras.wav) et [six subs dub](sons/subs-dub.wav) (au casque, et baisse le volume avant).
 
 ## Télécharger
 
@@ -46,6 +46,7 @@ Les scripts sont pour Windows et PowerShell.
 .\build.ps1 -Test    # lance tous les tests
 .\build.ps1 -Web     # fabrique la page web
 .\build.ps1 -Kicks   # mesure et enregistre les kicks gras
+.\build.ps1 -Subs    # mesure et enregistre les subs dub
 ```
 
 Le firmware demande en plus, dans `%LOCALAPPDATA%\sinetek-tools`, un dossier par outil :
@@ -69,7 +70,7 @@ Le code a été écrit avec l'aide de Claude, une IA d'Anthropic.
 ## English
 
 SINETEK is a free, open-source (MPL-2.0) groovebox firmware for the M-VAVE FM-1, made for tekno, tribe, mental and hardcore:
-12 tracks, 16 patterns of up to 64 steps, per-step parameter locks, 62 factory sounds built on four-operator FM, user samples over USB,
+12 tracks, 16 patterns of up to 64 steps, per-step parameter locks, 68 factory sounds built on four-operator FM, user samples over USB,
 and live tools (mutes, drops, stutter, DJ filter, sidechain).
 
 **Trial version: tested in the FM-1 emulator, not yet validated on real hardware.** Back up your FM-1 first and install a recovery

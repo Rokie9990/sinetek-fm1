@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-# SINETEK, labo de sons : -Setup (Zig), -Test (tests en parallele), -Golden (empreintes), -Wav, -Demo (boucles), -Morceau (trois minutes), -Kicks (les kicks gras : mesures et WAV), -Bench, -Web
-param([switch]$Setup, [switch]$Test, [switch]$Golden, [switch]$Wav, [switch]$Demo, [switch]$Morceau, [switch]$Kicks, [switch]$Bench, [switch]$Web)
+# SINETEK, labo de sons : -Setup (Zig), -Test (tests en parallele), -Golden (empreintes), -Wav, -Demo (boucles), -Morceau (trois minutes), -Kicks (les kicks gras : mesures et WAV), -Subs (les subs dub), -Bench, -Web
+param([switch]$Setup, [switch]$Test, [switch]$Golden, [switch]$Wav, [switch]$Demo, [switch]$Morceau, [switch]$Kicks, [switch]$Subs, [switch]$Bench, [switch]$Web)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = $PSScriptRoot
@@ -91,6 +91,13 @@ if ($Kicks) {
     New-Item -ItemType Directory -Force (Join-Path $out 'kicks') | Out-Null
     & $exe (Join-Path $out 'kicks')
     if ($LASTEXITCODE) { throw 'Rendu des kicks en echec' }
+}
+if ($Subs) {
+    $exe = Join-Path $out 'subs.exe'
+    Invoke-Cc (@('-O2', '-std=c99', '-Wall', $inc, '-o', $exe, (Join-Path $root 'tools\subs.c')) + @(Get-Sources 'core' '*.c'))
+    New-Item -ItemType Directory -Force (Join-Path $out 'subs') | Out-Null
+    & $exe (Join-Path $out 'subs')
+    if ($LASTEXITCODE) { throw 'Rendu des subs en echec' }
 }
 if ($Bench) {
     $exe = Join-Path $out 'bench.exe'
