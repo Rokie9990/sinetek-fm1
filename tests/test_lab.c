@@ -25,9 +25,9 @@ int golden_write(const char *path)
 }
 SUITE(presets)
 {
-    static double band[64][8]; double lo[5] = {99, 99, 99, 99, 99}, hi[5] = {-99, -99, -99, -99, -99}; int cnt[F_N] = {0}, i, j, k; patch_t p, q;
+    static double band[96][8]; double lo[5] = {99, 99, 99, 99, 99}, hi[5] = {-99, -99, -99, -99, -99}; int cnt[F_N] = {0}, i, j, k; patch_t p, q;
     FILE *f = fopen(t_golden, "rb");
-    CHECK(f != 0); CHECK(PRESET_N == 62); CHECK(!preset_get(-1, &p)); CHECK(!preset_get(PRESET_N, &p));
+    CHECK(f != 0); CHECK(PRESET_N == 68 && PRESET_N <= 96); CHECK(!preset_get(-1, &p)); CHECK(!preset_get(PRESET_N, &p));
     for (i = 0; i < PRESET_N; i++) {
         int cat, uses = 0; double pk, rm; unsigned g = 0; char line[64];
         CHECK(preset_get(i, &p)); cnt[p.family]++;
@@ -56,7 +56,7 @@ SUITE(presets)
     }
     if (f) fclose(f);
     for (i = 0; i <= F_UPTEMPO; i++) CHECK(cnt[i] >= 1);
-    CHECK(cnt[F_BASS] == 11 && cnt[F_LEAD] == 11 && cnt[F_PERC] == 6 && cnt[F_SNARE] == 3 && cnt[F_SYNTHE] == 7);
+    CHECK(cnt[F_BASS] == 17 && cnt[F_LEAD] == 11 && cnt[F_PERC] == 6 && cnt[F_SNARE] == 3 && cnt[F_SYNTHE] == 7);
     LESS(hi[4] - lo[4], 6);
     for (i = 0; i < 3; i++) LESS(hi[i] - lo[i], 6);
 }
