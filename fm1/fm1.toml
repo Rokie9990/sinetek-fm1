@@ -1,0 +1,16 @@
+name = "SINETEK"
+id_prefix = "FM-1_77"
+usb_manufacturer = "SINETEK"
+usb_product = "SINETEK FM-1"
+toolchain = "open"
+ram_layout = "packed"
+companion = true
+cpu2 = true
+cpu2_fallback = true
+o2 = ["../core/seq.c", "../core/live.c", "../core/track.c", "../core/params.c", "../core/presets.c", "../core/sample.c", "../core/reserve.c", "../core/morceau.c"]
+include = ["../core", "gen"]
+o2_include = ["machine.h"]
+licence = "MPL-2.0"
+author = "SINETEK"
+description = "Une groovebox tekno, tribe et hardcore pour la FM-1."
+tags = ["synth"]

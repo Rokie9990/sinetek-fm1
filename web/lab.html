@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SINETEK</title>
+<style>
+:root { color-scheme: dark; --fond: #131210; --bloc: #1e1c19; --creux: #0b0a09; --trait: #38342e; --texte: #efe9dd; --doux: #a59d8f; --feu: #ff5a30;
+  --s1: #ff5a30; --s2: #f3bd2f; --s3: #55c795; --s4: #74a9ff; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.4 Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+button, select, input, textarea { font: inherit; color: inherit; background: var(--bloc); border: 1px solid var(--trait); border-radius: 4px; padding: 7px 11px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--doux); }
+:focus-visible { outline: 2px solid var(--s2); outline-offset: 2px; }
+[aria-pressed=true], [aria-selected=true] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
+header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--trait); }
+h1 { font-size: 21px; letter-spacing: .04em; margin: 0 8px 0 0; }
+#jouer { background: var(--feu); border-color: var(--feu); color: #1a0a04; font-weight: 700; min-width: 104px; }
+#bpm { width: 72px; }
+header label { display: flex; align-items: center; gap: 7px; }
+.groupe { display: flex; gap: 4px; align-items: center; }
+input[type=range] { padding: 0; accent-color: var(--feu); }
+main { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; padding: 18px 20px 30px; max-width: 1240px; margin: 0 auto; }
+#sons { max-height: calc(100vh - 110px); overflow: auto; position: sticky; top: 12px; }
+#sons h2 { font-size: 13px; font-weight: 600; color: var(--doux); margin: 14px 0 4px 10px; }
+#sons h2:first-child { margin-top: 0; }
+#sons button { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; padding: 6px 10px; text-align: left; }
+#sons button:hover { background: var(--bloc); }
+#sons button[aria-pressed=true] { background: var(--texte); color: var(--fond); }
+.tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tete h2 { margin: 0; font-size: 27px; line-height: 1.1; }
+.tete p { margin: 2px 0 0; color: var(--doux); }
+canvas { display: block; width: 100%; height: 210px; background: var(--creux); border-radius: 6px; }
+#macros, #reglages { display: grid; gap: 8px; }
+#macros { grid-template-columns: repeat(4, 1fr); margin: 14px 0 18px; }
+#reglages { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); min-height: 250px; align-content: start; padding-top: 14px; }
+.potard { text-align: center; padding: 6px 2px; border-radius: 6px; touch-action: none; cursor: ns-resize; user-select: none; }
+.potard:hover { background: var(--bloc); }
+.potard svg { width: 58px; height: 58px; display: block; margin: 0 auto 3px; pointer-events: none; }
+#macros .potard svg { width: 84px; height: 84px; }
+#macros .potard b { font-size: 18px; }
+.potard b { display: block; font-size: 13px; font-weight: 600; }
+.potard span { color: var(--doux); font-variant-numeric: tabular-nums; font-size: 14px; }
+.choix { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 4px; }
+.choix select { font-size: 14px; font-weight: 400; width: 100%; padding: 7px 5px; }
+[role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--trait); padding-bottom: 8px; }
+[role=tab] { padding: 6px 11px; }
+#melodie { margin: 0 0 20px; }
+#melodie h3 { margin: 0 10px 0 0; font-size: 18px; }
+#melodie .barre { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+#melodie label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+#melodie select { padding: 7px 5px; }
+.pas { display: grid; grid-template-columns: 50px repeat(16, minmax(0, 1fr)); gap: 2px; }
+#grille { touch-action: none; user-select: none; cursor: pointer; background: var(--creux); padding: 4px 0; border-radius: 6px; }
+#grille span, .pas > span { font-size: 12px; line-height: 17px; color: var(--doux); padding-left: 6px; white-space: nowrap; overflow: hidden; }
+#grille i { height: 17px; background: #1b1916; border-radius: 2px; }
+#grille i.temps { background: #26231f; }
+#grille i.tonique { background: #37322b; }
+#grille i.joue { box-shadow: inset 0 0 0 1px var(--doux); }
+#grille i.on { background: var(--feu); }
+#grille i.on.acc { background: var(--s2); }
+#grille i.on.gl { margin-left: -5px; border-radius: 0 2px 2px 0; }
+.pas button { padding: 0; height: 24px; margin-top: 4px; min-width: 0; font-size: 12px; }
+#accents [aria-pressed=true] { background: var(--s2); border-color: var(--s2); }
+#glisses [aria-pressed=true] { background: var(--s3); border-color: var(--s3); }
+.lien { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.4fr 1.6fr 48px; gap: 8px; align-items: center; }
+.lien select, .lien input { width: 100%; min-width: 0; }
+.lien output { text-align: right; font-variant-numeric: tabular-nums; }
+#clavier { position: relative; height: 104px; margin: 8px 0 20px; touch-action: none; user-select: none; }
+#clavier button { position: absolute; top: 0; border-radius: 0 0 5px 5px; padding: 0 0 6px; display: flex; align-items: flex-end; justify-content: center; font-size: 12px; }
+#clavier .bl { height: 100%; background: #ded7c8; color: #6d665a; border-color: var(--fond); }
+#clavier .no { height: 62%; background: #080706; color: var(--doux); z-index: 1; }
+#clavier .on { background: var(--feu); color: #1a0a04; }
+.avis { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--trait); padding-top: 14px; }
+.avis input { flex: 1 1 220px; }
+#message { min-height: 22px; color: var(--s2); margin: 8px 0 0; }
+#texte { width: 100%; height: 180px; margin-top: 8px; }
+#activer { position: fixed; inset: 0; width: 100%; z-index: 9; border: 0; border-radius: 0; background: rgba(11, 10, 9, .9); font-size: 24px; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 14px; }
+  header { padding: 10px 12px; }
+  #sons { position: static; max-height: 190px; border-bottom: 1px solid var(--trait); }
+  #macros .potard svg { width: 62px; height: 62px; }
+  #macros .potard b { font-size: 14px; }
+  .lien { grid-template-columns: 1fr 1fr; padding-bottom: 10px; }
+  canvas { height: 170px; }
+}
+/*@SEQCSS@*/
+</style>
+</head>
+<body>
+<button id="activer">Clique pour activer le son</button>
+<header>
+  <h1>SINETEK</h1>
+  <div class="groupe" role="group" aria-label="Mode"><button id="modeseq" aria-pressed="false">SÉQUENCEUR</button><button id="modelive" aria-pressed="false">LIVE</button><button id="modelabo" aria-pressed="true">LABO</button></div>
+  <button id="jouer" aria-pressed="false">JOUER</button>
+  <div class="groupe" role="group" aria-label="Ce qui joue" data-seq hidden><button id="src1" aria-pressed="true">PATTERN</button><button id="src2" aria-pressed="false">MORCEAU</button></div>
+  <label>BPM <input id="bpm" type="number" min="40" max="300" value="175"></label>
+  <div class="groupe" id="rythmes" data-labo role="group" aria-label="Rythme">Rythme</div>
+  <label id="refl"><input id="ref" type="checkbox" checked> Kick de référence</label>
+  <button id="fill" data-seq hidden aria-pressed="false" title="Tiens le bouton, ou la touche X">FILL</button>
+  <label>Volume <input id="vol" type="range" min="0" max="100" value="70"></label>
+</header>
+<main>
+  <nav id="sons" aria-label="Sons"></nav>
+  <section>
+<!--@SEQHTML@-->
+    <div class="tete">
+      <div><h2 id="nom"></h2><p id="famille"></p></div>
+      <div class="groupe"><button id="hasard">HASARD</button><button id="retour" disabled>RETOUR</button><button id="origine">ORIGINE</button></div>
+    </div>
+    <canvas id="ecran" role="img" aria-label="Câblage des sinus et forme d'onde"></canvas>
+    <div id="macros"></div>
+    <div id="melodie" data-labo>
+      <div class="barre"><h3>Mélodie</h3><button id="acide">LIGNE ACIDE AU HASARD</button><button id="varier">VARIER</button><button id="vider">VIDER</button><button id="annuler" disabled aria-label="Annuler dans la mélodie">ANNULER</button></div>
+      <div class="barre"><label>Gamme <select id="gamme"></select></label><label>Tonique <select id="ton"></select></label><label>Octave <select id="octmel"><option value="-1">−1</option><option value="0">0</option><option value="1">+1</option></select></label></div>
+      <div id="grille" class="pas" tabindex="0" role="application"></div>
+      <div id="accents" class="pas" role="group" aria-label="Accents"><span>Accent</span></div>
+      <div id="glisses" class="pas" role="group" aria-label="Glissés"><span>Glisse</span></div>
+    </div>
+    <div id="onglets" role="tablist" aria-label="Réglages"></div>
+    <div id="reglages" role="tabpanel"></div>
+    <div class="groupe">Clavier <button id="bas" aria-label="Octave plus bas">−</button><button id="haut" aria-label="Octave plus haut">+</button><span id="octave"></span></div>
+    <div id="clavier"></div>
+<!--@SEQHTML2@-->
+    <div class="avis" data-labo>
+      <button id="oui" aria-pressed="false">ÇA TAPE</button><button id="non" aria-pressed="false">À REVOIR</button>
+      <input id="note" placeholder="Ta remarque sur ce son" aria-label="Ta remarque sur ce son" maxlength="300">
+      <button id="copier">COPIER MES AVIS</button>
+    </div>
+    <p id="message" role="status"></p>
+    <textarea id="texte" hidden readonly aria-label="Tes avis à copier"></textarea>
+  </section>
+</main>
+<script type="text/plain" id="worklet">
+/*@WORKLET@*/
+</script>
+<script>
+const WASM = '@WASM@';
+/*@UI@*/
+</script>
+</body>
+</html>

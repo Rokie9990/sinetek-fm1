@@ -1,0 +1,45 @@
+    <div id="live" hidden>
+      <div class="lgestes">
+        <div><h3>Drop <span id="letat" role="status"></span></h3><div id="ldrops" class="lrang" role="group" aria-label="Drop, en mesures"></div><button id="lmontee" aria-pressed="true" title="Roulement, bruit qui monte, silence, impact">AVEC MONTÉE</button></div>
+        <div><h3>Stutter <span>à tenir</span></h3><div id="lstut" class="lrang" role="group" aria-label="Stutter"></div></div>
+        <div><h3>Filtre <span id="lfiltreval">neutre</span></h3><input id="lfiltre" type="range" min="0" max="127" value="64" aria-label="Filtre DJ" title="Double-clic : neutre"></div>
+      </div>
+      <div class="barre"><h3>Pistes</h3><label>Les mutes tombent <button id="lcalage" aria-pressed="true">À LA MESURE</button></label><button id="lrien">TOUT REMETTRE</button></div>
+      <div id="lpistes"></div>
+    </div>
+    <div id="sequenceur" data-seq hidden>
+      <div class="barre"><h3>Pattern</h3><div id="patterns" class="groupe" role="group" aria-label="Patterns"></div></div>
+      <div class="barre"><button id="pcopier">COPIER</button><button id="pcoller" disabled>COLLER</button><button id="pvider">VIDER</button><button id="sannuler" disabled aria-label="Annuler dans le séquenceur">ANNULER</button>
+        <label>Longueur <input id="plong" type="number" min="1" max="64"></label><label>Swing <input id="swing" type="number" min="50" max="75"></label>
+        <div id="pages" class="groupe" role="group" aria-label="Pas affichés"></div></div>
+      <div id="lignes" tabindex="0" role="application"></div>
+      <div class="bloc">
+        <div class="barre"><h3 id="nompas"></h3><button id="pjoue">JOUÉ</button><button id="pacc">ACCENT</button><button id="pgl">GLISSÉ</button>
+          <label>Note <select id="pnote"></select></label><label>Durée <select id="pduree"></select></label><label>Roulement <select id="proll"></select></label>
+          <label>Condition <select id="pcond"></select></label><label>Décalage <input id="pdec" type="range" min="-23" max="23" title="Double-clic : à l'heure"></label></div>
+        <div class="barre"><button id="verrouiller" aria-pressed="false">VERROUILLER LES RÉGLAGES SUR CE PAS</button><button id="deverrouiller" disabled>ENLEVER SES VERROUS</button><span id="verrous"></span></div>
+      </div>
+      <div class="barre"><h3 id="nompiste"></h3><label>Longueur <input id="tlong" type="number" min="1" max="64"></label><label>Vitesse <select id="tvit"></select></label><button id="doubler">DOUBLER</button><button id="tvider">VIDER LA PISTE</button>
+        <div class="groupe" role="group" aria-label="Ce qui est affiché dessous"><button id="vnotes" aria-pressed="true">NOTES</button><button id="vson" aria-pressed="false">SON</button></div></div>
+      <div id="partition">
+        <div class="barre"><button id="sligne">LIGNE AU HASARD</button><button id="svarier">VARIER</button><label>Gamme <select id="sgamme"></select></label><label>Tonique <select id="ston"></select></label>
+          <label>Octave <select id="soct"><option value="-2">−2</option><option value="-1">−1</option><option value="0">0</option><option value="1">+1</option><option value="2">+2</option></select></label></div>
+        <div id="gnotes" class="pas notes" tabindex="0" role="application"></div>
+        <div id="nacc" class="pas" role="group" aria-label="Accents"><span>Accent</span></div>
+        <div id="ngl" class="pas" role="group" aria-label="Glissés"><span>Glisse</span></div>
+      </div>
+    </div>
+    <div id="samples" data-seq hidden>
+      <div class="barre"><h3>Samples</h3><button id="simport">IMPORTER UN SON</button><button id="sresample" title="Le pattern affiché devient un sample">PATTERN EN SAMPLE</button><button id="sfm1" title="Remplace les samples de la FM-1 par ceux-ci, par le câble USB">ENVOYER LES SAMPLES</button><button id="sremettre" hidden>REMETTRE LES SAMPLES</button><span id="splace"></span><input id="sfichier" type="file" accept="audio/*" aria-label="Son à importer" hidden></div>
+      <div id="sliste" class="barre" role="group" aria-label="Samples de la banque"></div>
+      <div id="sonde">
+        <canvas id="songraphe" role="img" aria-label="Forme du sample et ses tranches"></canvas>
+        <div class="barre"><label>Tranches <select id="stranches"></select></label><button id="sposer">DÉCOUPER SUR LES PAS</button><button id="smelanger">MÉLANGER LES TRANCHES</button><button id="ssupprimer">SUPPRIMER CE SAMPLE</button></div>
+      </div>
+    </div>
+    <p id="titreson" data-seq hidden></p>
+<!--@BAS@-->
+    <div id="sequenceur2" data-seq hidden>
+      <details><summary>Morceau : <span id="duree"></span></summary><div id="lsong"></div><button id="sajouter">AJOUTER LE PATTERN AFFICHÉ</button></details>
+      <div class="barre fichiers"><button id="enregistrer">ENREGISTRER LE PROJET</button><button id="pfm1" title="Patterns, sons, morceau et samples, par le câble USB. Remplace le projet ouvert sur la FM-1">ENVOYER TOUT À LA FM-1</button><button id="ouvrir">OUVRIR</button><button id="wav">EXPORTER EN WAV</button><button id="demo">MORCEAU DE DÉPART</button><button id="neuf">TOUT VIDER</button><input id="fichier" type="file" accept=".stk" aria-label="Projet à ouvrir" hidden></div>
+    </div>
