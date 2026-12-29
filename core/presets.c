@@ -143,6 +143,19 @@ static const def_t D[] = {
         DR(30, 24, 70, 96, 60, 20, 104), P_DTYPE, 3, P_DAMT, 34, P_MDEC, 84, P_VOL, 100, END}, {{SRC_MENV, DST_DIST, 40}}},
     {"MAMMOUTH", ENG_KICK, F_FRENCH, {S1(42, 126, 116), S2(21, 80, 112), S3(42, 90, 112), X(1, O_SHAPE, 24), SW(108, 62, 60, 86), P_HOLD, 70, P_GATE, 67, P_CLICK, 100,
         DR(96, 34, 100, 100, 96, 80, 114), P_VOL, 78, END}, {{0}}},
+    /* ---- les subs dub ---- */
+    {"SUB DUB", ENG_SINE4, F_BASS, {P_ALGO, 0, S1(42, 124, 112), S2(42, 8, 70), S3(42, 0, 88), S4(42, 0, 88), SUS(122, 60, 0, 0), REL(64), ATT(38),
+        P_CUT, 60, P_MDEC, 70, P_GLIDE, 88, P_VOL, 86, END}, {{SRC_MENV, 5, 10}, {SRC_KICK, DST_VOL, -50}}},
+    {"SUB ROND", ENG_SINE4, F_BASS, {P_ALGO, 1, S1(42, 124, 110), S2(42, 24, 90), S3(64, 60, 104), S4(42, 0, 88), ON(W_TRI, 0, W_TRI, 0), SUS(116, 60, 100, 0), REL(66), ATT(34),
+        P_CUT, 54, P_RES, 24, P_MDEC, 78, P_GLIDE, 84, P_DAMT, 34, P_VOL, 120, END}, {{SRC_MENV, 5, 20}, {SRC_MENV, DST_CUT, 12}, {SRC_KICK, DST_VOL, -50}}},
+    {"SUB STEPPER", ENG_SINE4, F_BASS, {P_ALGO, 1, S1(42, 126, 84), S2(42, 36, 54), S3(64, 58, 70), S4(42, 20, 54), SUS(60, 0, 20, 0), REL(50), ATT(16),
+        P_CUT, 62, P_RES, 20, P_MDEC, 58, P_DAMT, 24, P_VOL, 122, END}, {{SRC_MENV, 5, 40}, {SRC_MENV, DST_CUT, 20}, {SRC_KICK, DST_VOL, -45}}},
+    {"SUB TUBE", ENG_SINE4, F_BASS, {P_ALGO, 0, S1(42, 124, 112), S2(42, 40, 100), S3(42, 0, 88), S4(42, 0, 88), SUS(120, 100, 0, 0), REL(62), ATT(30),
+        P_CUT, 78, P_MDEC, 80, P_GLIDE, 80, P_DTYPE, 0, P_DAMT, 92, P_VOL, 114, END}, {{SRC_MENV, 5, 25}, {SRC_KICK, DST_VOL, -55}}},
+    {"WOBBLE DUB", ENG_SINE4, F_BASS, {P_ALGO, 6, S1(42, 124, 112), S2(42, 70, 112), S3(42, 60, 112), S4(42, 0, 88), ON(0, W_SAW, W_SQR, 0), FIN(64, 66, 62, 64), SUS(122, 120, 120, 0), REL(62), ATT(28),
+        P_L1SYNC, 8, P_L1WAVE, 0, P_CUT, 48, P_RES, 56, P_GLIDE, 86, P_DAMT, 40, P_VOL, 104, END}, {{SRC_LFO1, DST_CUT, 34}, {SRC_LFO1, 5, 20}, {SRC_KICK, DST_VOL, -50}}},
+    {"SUB GLISSE", ENG_SINE4, F_BASS, {P_ALGO, 1, S1(42, 126, 112), S2(42, 34, 112), S3(42, 60, 112), S4(21, 40, 112), ON(W_TRI, 0, 0, 0), SUS(120, 110, 116, 110), REL(74), ATT(44),
+        P_L1RATE, 40, P_CUT, 58, P_RES, 44, P_GLIDE, 106, P_DTYPE, 0, P_DAMT, 30, P_VOL, 118, END}, {{SRC_LFO1, 5, 30}, {SRC_LFO1, DST_CUT, 16}, {SRC_KICK, DST_VOL, -50}}},
 };
 const int PRESET_N = (int)(sizeof D / sizeof D[0]);
 int preset_get(int i, patch_t *o)
