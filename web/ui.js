@@ -27,7 +27,7 @@
     if (ctx) return ctx.resume();
     try {
       ctx = new AudioContext({ sampleRate: 44100 });
-      const w = ctx.audioWorklet ? await moteurAudio() : await moteurSecours();
+      const w = ctx.audioWorklet ? await moteurAudio().catch(() => moteurSecours()) : await moteurSecours();
       gain = ctx.createGain(), vu = ctx.createAnalyser(), vu.fftSize = 2048;
       w.sortie.connect(vu).connect(gain).connect(ctx.destination);
       noeud = w, volume(), synchro();
@@ -43,7 +43,9 @@
     if (piste < 0) transport();
   }
   async function moteurAudio() {
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([$('worklet').textContent], { type: 'text/javascript' })));
+    const code = $('worklet').textContent;      /* Chrome refuse le blob quand la page est ouverte depuis un fichier, pas l'adresse data: */
+    try { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); }
+    catch { await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(code)); }
     const w = new AudioWorkletNode(ctx, 'labo', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: octets.buffer } });
     w.onprocessorerror = () => dire('Le moteur sonore s\'est arrêté. Recharge la page.');
     w.port.onmessage = ({ data }) => (data.seq ? etatSeq(data.seq) : pasJoue(data.pas));
@@ -183,12 +185,12 @@
   function onglets() {
     const e = X.lab_engine(), t = SINUS[e].map((n, k) => ({ n, c: COUL[k], ids: [...Array.from({ length: J.base.parSinus }, (_, j) => J.base.s1 + k * J.base.parSinus + j), ID[`s${k + 1}_onde`]] }));
     if (e === 0) t.push({ n: 'CÂBLAGE', ids: [ID.cablage, ID.sale] });
-    if (e === 1) t.push({ n: 'KICK', ids: [...plage('accord', 'passe_bas'), ID.sale] });
+    if (e === 1) t.push({ n: 'KICK', ids: [...plage('accord', 'passe_bas'), ID.sale, ID.queue, ID.gonfle] });
     if (e === 4) {                         /* S1 : volume, enveloppe, repli ; S2 : le sinus en anneau. Le reste n'agit pas sur un sample */
       t[0].n = 'ENVELOPPE', t[0].ids = t[0].ids.filter((_, j) => ![0, 2, 9].includes(j)), t[1].ids = t[1].ids.filter((_, j) => j !== 7);
       t.unshift({ n: 'SAMPLE', c: COUL[0], ids: [...plage('sample', 'lecture'), ID.accord, ID.chute1, ID.temps1] });
     } else if (e > 1) t.push({ n: 'FRAPPE', ids: [ID.accord, ID.chute1, ID.temps1, ID.bruit, ID.bruit_dec, ID.bruit_freq, ID.sale] });
-    t.push({ n: 'LFO', ids: plage('lfo1_vitesse', 'mod_declin') }, { n: 'CONNEXIONS' }, { n: 'FILTRE', ids: [...plage('coupure', 'glide'), ID.echo, ...(e ? [] : [ID.mod_declin, ID.accord])] });
+    t.push({ n: 'LFO', ids: plage('lfo1_vitesse', 'mod_declin') }, { n: 'CONNEXIONS' }, { n: 'FILTRE', ids: [...plage('coupure', 'glide'), ID.echo, ...plage('filtre', 'reverb'), ...(e ? [] : [ID.mod_declin, ID.accord])] });
     return t;
   }
   let onglet = 0, moteur = -1;
