@@ -6,7 +6,8 @@
 
 ![L'écran de SINETEK](images/ecran.png)
 
-> **Version d'essai.** SINETEK est testé dans l'émulateur FM-1, mais **n'a pas encore été validé sur une vraie machine**.
+> **Il tourne sur une vraie FM-1.** SINETEK a été essayé avec succès sur une FM-1 récente (nouvelle puce, `0xB36014`). Les FM-1 plus anciennes n'ont pas été essayées.
+> La version du 31 décembre 2026, celle de ce dépôt, n'a tourné que dans l'émulateur pour l'instant. Une version très proche, du même jour, tourne sur la vraie machine.
 > Tu l'installes à tes risques. Fais d'abord une sauvegarde complète de ta FM-1 et installe un chargeur de secours comme
 > [m-bootloader](https://github.com/tidelands/m-bootloader).
 
@@ -14,7 +15,9 @@
 
 - **12 pistes** : deux kicks, caisses, charleys, percussion, samples, acid, basse, stab et lead.
 - **16 patterns** de 64 pas au plus, avec roulements, conditions, décalages, et un réglage différent possible sur chaque pas.
-- **68 sons d'usine**, dont 24 kicks et 17 basses, à base de quatre sinus en FM. Chaque sinus peut devenir triangle, scie ou carré.
+- **78 sons d'usine**, dont 28 kicks et 17 basses, à base de quatre sinus en FM. Chaque sinus peut devenir triangle, scie ou carré.
+- **Du larsen** sur toutes les pistes, avec quatre filtres (dont un « voyelle »), une réverb sombre et un réglage de largeur.
+- **Une prise en direct** : appuie sur `REC` et joue, ton rythme et la durée des notes sont gardés.
 - **Du live** : mutes, drops avec montée, stutter, filtre DJ, sidechain sur le kick.
 - **Tes samples** : 32 au plus, 15,8 secondes en tout, envoyés par USB depuis une page web.
 - **Un mode song** et un morceau de démonstration.
@@ -70,9 +73,9 @@ Le code a été écrit avec l'aide de Claude, une IA d'Anthropic.
 ## English
 
 SINETEK is a free, open-source (MPL-2.0) groovebox firmware for the M-VAVE FM-1, made for tekno, tribe, mental and hardcore:
-12 tracks, 16 patterns of up to 64 steps, per-step parameter locks, 68 factory sounds built on four-operator FM, user samples over USB,
+12 tracks, 16 patterns of up to 64 steps, per-step parameter locks, 78 factory sounds built on four-operator FM, feedback, reverb and stereo width, user samples over USB,
 and live tools (mutes, drops, stutter, DJ filter, sidechain).
 
-**Trial version: tested in the FM-1 emulator, not yet validated on real hardware.** Back up your FM-1 first and install a recovery
+**Runs on real hardware: confirmed on one recent FM-1 (new flash chip, `0xB36014`). Older units have not been tested.** The current build (31 December 2026) has only run in the emulator so far; a very close build from the same day runs on the device. Back up your FM-1 first and install a recovery
 bootloader. `firmware/sinetek.fwsc` is for the device; `firmware/sinetek-site.fwsc` is for the emulator only. The screen and the manual
 are in French. No warranty. Not affiliated with M-VAVE.

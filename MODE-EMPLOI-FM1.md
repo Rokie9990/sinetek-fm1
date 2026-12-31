@@ -1,6 +1,6 @@
 # SINETEK sur la FM-1 : mode d'emploi
 
-Version d'essai, testée dans l'émulateur et pas encore validée sur une vraie FM-1. **Avant de l'installer, fais une sauvegarde complète de la machine et vérifie que ton chargeur de secours marche.**
+SINETEK a été essayé avec succès sur une vraie FM-1 récente (nouvelle puce). Les FM-1 plus anciennes n'ont pas été essayées. **Avant de l'installer, fais une sauvegarde complète de la machine et vérifie que ton chargeur de secours marche.**
 
 ## L'essayer
 
@@ -71,7 +71,7 @@ Les 16 touches blanches sont les 16 pas.
 | `EDIT` | MACROS, **ONDE**, SINUS 1 à 4, feedback, fréquence fixe, câblage, puis les pages du kick ou du sample |
 | `ENV` | l'enveloppe du sinus affiché, puis les autres |
 | `LFO` | LFO 1, LFO 2, CONNEXIONS (ce que les LFO font bouger) |
-| `FX` | filtre et distorsion, puis volume, pan, niveau, sidechain, puis l'écho |
+| `FX` | filtre et distorsion, puis volume, pan, niveau, sidechain, puis ESPACE (écho, réverb, largeur), puis LARSEN (et le type de filtre) |
 | `GLO` | tempo et swing, longueur et vitesse de la piste, pistes coupées par le drop |
 
 - Potard `ALGORITHM` : câblage des quatre sinus.
@@ -89,6 +89,24 @@ Les 16 touches blanches sont les 16 pas.
 
 Dix kicks longs et lourds, à la fin des kicks du potard `PRESETS` : GROS GRAS, ENCLUME, SOUS SOL, GRAS SCIE, PAVE, PILON, GROGNE, BULLDOZER, PLI GRAS, MAMMOUTH.
 Trop long pour ta basse : `EDIT`, page CORPS, baisse LONGUEUR (`K2`). Plus sale : page DISTORSIONS.
+Dernière page de `EDIT` sur un kick, **QUEUE** : `K1` fait remonter la note grave entre les coups, `K2` (GONFLE) règle le temps qu'elle met. Le coup suivant l'écrase.
+Quatre kicks de plus : KICK GONFLE, KICK GLISSANT, KICK ACCORDE, KICK SOMBRE.
+
+### Le larsen
+
+Sur n'importe quelle piste : `FX` quatre fois ouvre la page **LARSEN**.
+
+- `K1` LARSEN : sa force. Il démarre tout seul tant que la note est tenue.
+- `K2` TON : l'harmonique qui siffle. 0, 25, 51, 76, 102 et 127 tombent pile dessus.
+- `K3` FILTRE : passe-bas, bande, passe-haut ou voyelle. COUPURE, page FILTRE, fait le « ou-o-a-é-i ».
+- **Pour le faire sauter** comme devant un ampli : tiens un pas, tourne `K2`. Chaque pas peut avoir son TON.
+- Tout prêts, avec les leads du potard `PRESETS` : LARSEN MENTAL, LARSEN CRI, GRINCEMENT, BOURDON LARSEN, MUR LARGE. Percussion : TOM QUI TOMBE.
+
+### L'espace
+
+`FX` trois fois : ÉCHO, RÉVERB (sombre, elle s'efface sous le kick) et LARGEUR. Le grave reste au centre.
+L'émulateur calcule sur un seul cœur : si le son se coupe, enlève du larsen ou des pistes. La page `GLO` montre la CHARGE.
+Sur la vraie machine, si le calcul déborde, SINETEK coupe la largeur, puis la réverb, et les remet ensuite. `GLO` affiche alors « 2 COEURS, ALLEGE ».
 
 ### Les subs dub
 
@@ -106,10 +124,18 @@ Sept sons sont faits pour les mélodies : SUPER SCIE, PLUCK CARRE, NAPPE DOUCE, 
 
 ## Jouer des notes
 
-`ARP` transforme le clavier en vrai clavier. Avec `REC` allumé :
+`ARP` transforme le clavier en vrai clavier, et le remet en pas.
 
-- **en lecture** : tes notes se posent sur les pas ;
-- **à l'arrêt** : chaque note se pose sur le pas suivant, marqué en orange sur la grille. `ALGORITHM` saute un pas, pour laisser un silence.
+### Enregistrer une mélodie
+
+1. Choisis la piste, puis appuie sur `REC`. Le clavier passe tout seul en notes.
+2. Joue. L'enregistrement part à ta première note et garde ton rythme et la durée de chaque note.
+3. `PLAY` : la prise s'arrête et tu l'entends en boucle. `REC` l'arrête sans la jouer.
+
+- La prise **remplace la piste** dans ce pattern. `SEL` + `REC` ramène ce qu'il y avait avant.
+- Quatre mesures au plus (64 pas). La piste prend toute seule la longueur qu'il faut.
+- **Pendant la lecture**, c'est pareil sur ACID, BASSE, STAB et LEAD, calé sur la mesure. Sur les huit premières pistes, tes notes s'ajoutent.
+- Un pas porte une seule note : deux notes à moins d'un pas l'une de l'autre sont un peu écartées.
 Une prise MIDI marche aussi : canal 1 = piste 1, jusqu'au canal 12.
 
 ## Ton projet et tes samples
@@ -175,4 +201,4 @@ Appuie deux fois sur `SEQ`.
 
 - Le retour d'un projet de la FM-1 vers la page web.
 - La synchro par horloge MIDI.
-- L'essai sur une vraie FM-1.
+- L'essai sur une FM-1 plus ancienne.
