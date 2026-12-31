@@ -35,7 +35,7 @@ int main(int ac, char **av)
     if (!(f = fopen(p, "wb"))) { perror(p); return 1; }
     fwrite(h, 4, 11, f);
     printf("%-15s crete  rms   <70  -150  -500   -2k   >2k\n", "");
-    for (i = 62; i < PRESET_N; i++) {
+    for (i = 62; i < 68; i++) {
         double e[5] = {0}, t = 0, pk = 0, r = 0, hz, a;
         if (lab_preset_family(i) != F_BASS) continue;
         lab_init(1), lab_load(i);
