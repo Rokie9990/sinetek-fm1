@@ -51,16 +51,20 @@ static int clic(const char *what, float *before, float *after, int bords)       
 }
 SUITE(clics)
 {
-    patch_t p, q; int i, j, bad = 0; char w[64];
+    static float al[N]; patch_t p, q; int i, j, k, large, bad = 0; double pire = 0, sien = 0; char w[64];
     memset(&p, 0, sizeof p), memset(&q, 0, sizeof q);
     for (i = 0; i < PRESET_N; i++) for (j = 0; j < PRESET_N; j++) {
         preset_get(i, &p), preset_get(j, &q);
         if (i == j || p.engine != ENG_SINE4 || q.engine != ENG_SINE4) continue;
         track_init(&t, 5), track_patch(&t, &p), track_on(&t, 45, 1, 0), track_render(&t, a, r, N, 175, 0);
+        large = p.p[P_WIDE] || q.p[P_WIDE];
+        if (large) for (k = 0; k < N; k++) al[k] = a[k], a[k] = .5f * (a[k] + r[k]);
         track_patch(&t, &q), track_render(&t, b, r, N, 175, 0);
+        /* un son large : le centre ne saute pas ; un cote continue sa propre vibration, sans saut plus fort que les siens */
+        if (large) { double s = fabs(b[0] - al[N - 1]), own = t_step(al + N / 2, N / 2); if (s > .06 && s > .6 * own) printf("  %s > %s : cote %.3f, d'habitude %.3f\n", p.name, q.name, s, own), bad++; if (s > pire) pire = s, sien = own; for (k = 0; k < N; k++) b[k] = .5f * (b[k] + r[k]); }
         snprintf(w, sizeof w, "%s > %s", p.name, q.name), bad += clic(w, a, b, p.p[P_W1] | p.p[P_W2] | p.p[P_W3] | p.p[P_W4] | q.p[P_W1] | q.p[P_W2] | q.p[P_W3] | q.p[P_W4]);
     }
-    NEAR(bad, 0, 0); bad = 0;
+    printf("  cotes, au pire : %.3f, le son lui-meme %.3f\n", pire, sien); NEAR(bad, 0, 0); bad = 0;
     for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) if (i != j) {
         patch_init(&p, ENG_SINE4), p.p[P_ALGO] = (uint8_t)i;
         for (int k = 0; k < 4; k++) p.p[P_S1 + k * O_N + O_SUS] = 127;

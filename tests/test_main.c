@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "test.h"
-#define SUITES X(dsp) X(env) X(params) X(mod) X(sine4) X(ondes) X(echo) X(ondes_projet) X(kick3) X(drum2) X(macros) X(fuzz) X(patch) X(presets) X(lab) X(tempo) X(liaison) X(clics) X(connexions) X(fin) X(melodie) X(seq_horloge) X(seq_conditions) X(seq_notes) X(seq_verrous) X(seq_song) X(seq_projet) X(seq_rendu) X(morceau) X(sample_banque) X(sample_voix) X(sample_projet) X(live_mutes) X(live_drop) X(live_montee) X(live_filtre) X(live_stutter) X(live_sidechain) X(live_blocs) X(live_long1) X(live_long2) X(live_long3) X(blocs_flash) X(note_jouee) X(projet_recu) X(reserve_range) X(reserve_refus) X(reserve_coupure)
+#define SUITES X(dsp) X(env) X(params) X(mod) X(sine4) X(ondes) X(echo) X(ondes_projet) X(larsen) X(largeur) X(filtres) X(queue) X(reverb) X(larsen_projet) X(kick3) X(drum2) X(macros) X(fuzz) X(patch) X(presets) X(lab) X(tempo) X(liaison) X(clics) X(connexions) X(fin) X(melodie) X(seq_horloge) X(seq_conditions) X(seq_notes) X(seq_verrous) X(seq_song) X(seq_projet) X(seq_rendu) X(morceau) X(sample_banque) X(sample_voix) X(sample_projet) X(live_mutes) X(live_drop) X(live_montee) X(live_filtre) X(live_stutter) X(live_sidechain) X(live_blocs) X(live_long1) X(live_long2) X(live_long3) X(blocs_flash) X(note_jouee) X(prise_libre) X(prise_lecture) X(prise_bords) X(projet_recu) X(reserve_range) X(reserve_refus) X(reserve_coupure)
 #define X(n) void suite_##n(void);
 SUITES
 #undef X

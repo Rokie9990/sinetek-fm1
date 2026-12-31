@@ -106,7 +106,7 @@ SUITE(sample_projet)
     lab_init(1), memcpy(seq_buffer(), OLD_PROJET, sizeof OLD_PROJET); CHECK(seq_read((int)sizeof OLD_PROJET));
     CHECK(seq_step_get(2, 8, 5, SK_FLAGS) == 3 && seq_step_get(2, 8, 5, SK_NOTE) == 12); CHECK(seq_lock_get(2, 8, 5, P_CUT) == 33 && seq_lock_get(2, 8, 5, P_N + 2) == 150 && seq_locks(2, 8, 5) == 2);
     CHECK(seq_song_get(0, 0) == 2 && seq_song_get(0, 1) == 4); CHECK(seq_kit(7)->engine != ENG_SAMPLE);                      /* sa huitieme piste garde son ancien son */
-    n = seq_write(), memcpy(a, seq_buffer(), (size_t)n); CHECK(a[3] == '4' && seq_read(n) && seq_write() == n && !memcmp(a, seq_buffer(), (size_t)n));
+    n = seq_write(), memcpy(a, seq_buffer(), (size_t)n); CHECK(a[3] == '5' && seq_read(n) && seq_write() == n && !memcmp(a, seq_buffer(), (size_t)n));
     for (i = 0; i < (int)sizeof OLD_PROJET; i += 7) { memcpy(seq_buffer(), OLD_PROJET, sizeof OLD_PROJET); CHECK(!seq_read(i)); } CHECK(seq_write() == n && !memcmp(a, seq_buffer(), (size_t)n));
     /* un pas choisit la tranche, le sample et le sens */
     vide(); CHECK(smp_house() == 0); quarts();

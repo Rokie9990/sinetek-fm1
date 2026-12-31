@@ -56,7 +56,7 @@ SUITE(ondes_projet)
     static pat_t copie;
     /* un projet d'avant : les memes octets, sans les ondes */
     seq_init(1), seq_demo(), seq_lock(2, 8, 5, P_N + 2, 150), seq_lock(2, 8, 5, P_SMODE, 1);
-    n = seq_write(), memcpy(a, seq_buffer(), (size_t)n), CHECK(a[3] == '4');
+    n = seq_write(), memcpy(a, seq_buffer(), (size_t)n), CHECK(a[3] == '5');
     memcpy(b, a, 6), b[3] = '3', i = m = 6;
     for (t = 0; t < SEQ_T; t++) { memcpy(b + m, a + i, 22 + P_MID), m += 22 + P_MID, i += 22 + P_N; memcpy(b + m, a + i, 19), m += 19, i += 19; }
     memcpy(b + m, a + i, (size_t)(n - i)), m += n - i;
