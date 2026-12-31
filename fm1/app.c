@@ -28,11 +28,20 @@ static void midi_in(void)                                /* canal 1 a 12 : la pi
         } else if ((st == 0x80u || st == 0x90u) && midi_note[t] == (int8_t)n) track_off(seq_track((int)t));
     }
 }
+/* la moyenne approche de 100 % : la largeur puis la reverb se coupent, avant que le son ne craque ; elles reviennent apres dix secondes tranquilles */
+static void surveille(void)
+{
+    static uint32_t wait, calm; const uint32_t c = plat_cpu_pct();
+    if (wait) wait--;
+    if (c >= 94) { calm = 0; if (!wait && seq_eco < 2) seq_eco++, wait = 86; }
+    else if (!seq_eco || c >= 80) calm = 0;
+    else if (++calm > 1720) seq_eco--, calm = 0;
+}
 void app_render(int32_t *lr, uint32_t n, uint32_t m)
 {
     static float before; static uint32_t skip;
     float want = (float)m / 4096.0f * 8300000.0f; uint32_t i, j, k, t0 = plat_ticks24();
-    midi_in();
+    midi_in(), surveille();
     for (i = 0; i < n; i += k) {
         const float *p; k = n - i > SEQ_MAX ? SEQ_MAX : n - i, p = seq_render((int)k);
         for (j = 0; j < k; j++) {
@@ -69,6 +78,7 @@ static const page_t PAGES[] = {
     {G_EDIT, 'w', 0, "CABLAGE", {P_ALGO, P_DIRTY, P_GLIDE, P_TUNE}},
     {G_EDIT, 'w', 0, "CHUTE", {P_SW1, P_T1, P_SW2, P_T2}},
     {G_EDIT, 'w', 0, "CORPS", {P_HOLD, P_GATE, P_CLICK, P_FOLLOW}},
+    {G_EDIT, 'w', 0, "QUEUE", {P_TAIL, P_TSWL, X_NONE, X_NONE}},
     {G_EDIT, 's', 0, "DISTORSIONS", {P_D1, P_D2, P_LP, X_NONE}},
     {G_EDIT, 's', 0, "EGALISEUR", {P_EQ1F, P_EQ1G, P_EQ2F, P_EQ2G}},
     {G_EDIT, 's', 0, "BRUIT", {P_NOISE, P_NDEC, P_NFREQ, X_NONE}},
@@ -81,7 +91,8 @@ static const page_t PAGES[] = {
     {G_LFO, 'c', 0, "CONNEXIONS", {X_CNUM, X_CSRC, X_CDST, X_CAMT}},
     {G_FX, 's', 0, "FILTRE", {P_CUT, P_RES, P_DTYPE, P_DAMT}},
     {G_FX, 's', 0, "SORTIE", {P_VOL, P_PAN, X_LEVEL, X_SIDE}},
-    {G_FX, 's', 0, "ECHO", {P_ECHO, X_NONE, X_NONE, X_NONE}},
+    {G_FX, 's', 0, "ESPACE", {P_ECHO, P_REV, P_WIDE, X_NONE}},
+    {G_FX, 's', 0, "LARSEN", {P_LARS, P_LTON, P_FTYPE, X_NONE}},
     {G_GLO, 't', 0, "TEMPO", {X_BPM, X_SWING, X_PLEN, X_NONE}},
     {G_GLO, 'g', 0, "PISTE", {X_TLEN, X_TSPD, X_LEVEL, X_SIDE}},
     {G_GLO, 'd', 0, "COUPE DU DROP", {X_LEVEL, X_SIDE, X_NONE, X_NONE}},
@@ -101,15 +112,15 @@ static struct {
     int notes, rec, rise, now;                           /* le clavier joue des notes ; enregistre ; montee ; mutes tout de suite */
     uint32_t keys, btn;                                  /* tenus au dernier passage */
     uint32_t held, was, held_at; int hp, hpat, turned;   /* pas tenus (bit = touche blanche), ceux qui y etaient deja, leur page et leur pattern */
-    int nkey, nstep, nt; uint32_t nat;                   /* la note jouee : sa touche, son pas enregistre, sa piste, son heure */
+    int nkey, nt;                                        /* la note jouee : sa touche, sa piste */
     int stut;
     int ask; uint32_t ask_until;                         /* un geste a refaire pour confirmer */
     char msg[2][28]; uint32_t msg_until;
     uint8_t dh, dm, dk, dirty;                           /* a redessiner : bandeau, milieu, potards ; dirty : pas sauve */
     int loaded;                                          /* 0 morceau d'usine, 1 projet lu, -n : n blocs abimes */
-    int gest, at;                                        /* le numero du geste en cours ; le pas ou la prochaine note se pose, a l'arret */
+    int gest;                                            /* le numero du geste en cours */
     int back, hb, help; uint32_t hb_at;                  /* la page d'avant HOME ou GLO ; le bouton tenu, depuis quand ; celui dont l'aide s'affiche */
-} ui = {.pg = 0, .dj = 64, .preset = -1, .nkey = -1, .nstep = -1, .rise = 1, .now = 1, .stut = -1, .back = -1, .hb = -1, .help = -1};
+} ui = {.pg = 0, .dj = 64, .preset = -1, .nkey = -1, .rise = 1, .now = 1, .stut = -1, .back = -1, .hb = -1, .help = -1};
 
 /* annuler : les derniers sons et patterns d'avant un geste. Annuler echange la copie et ce qui joue : refaire est le meme echange */
 enum { HIST = 4, H_SON = 0, H_PAT = 1 };
@@ -292,6 +303,7 @@ static void value(char *o, int id, int v)
     case P_W1: case P_W2: case P_W3: case P_W4: cat(o, v == W_TRI ? "TRI" : WAVE_NAMES[v]); return;
     case P_L1SYNC: case P_L2SYNC: cat(o, CALES[v]); return;
     case P_DTYPE: cat(o, DISTOS[v]); return;
+    case P_FTYPE: cat(o, FT_NAMES[v]); return;
     case P_SLICES: cat(o, TRANCHES[v]); return;
     case P_SMODE: cat(o, LECT[v]); return;
     case P_ALGO: case P_SLICE: case P_SMP: catn(o, v + 1); return;
@@ -336,7 +348,13 @@ static void preset_step(int d)                           /* les sons d'usine, pu
     if (i < PRESET_N) preset_get(i, &p); else patch_sample(&p, i - PRESET_N, smp_slot(i - PRESET_N)->name);
     fam = p.family, sound_put(&p), app_say(p.name, FAM_NAMES[fam < F_N ? fam : 0]);
 }
-static void track_go(int t) { ui.t = t, ui.preset = -1, ui.at = 0, ui.dh = ui.dm = ui.dk = 1; if (!page_ok(ui.pg)) ui.pg = 2; }
+static void rec_stop(void)                               /* ferme la prise */
+{
+    int k; LK(k = seq_take(1));
+    LK(seq_take(0)); ui.rec = 0, ui.dh = ui.dm = ui.dk = 1;
+    if (k) app_say("PRISE GARDEE", seq_mode() ? "SEL + REC : ANNULER" : "PLAY : ECOUTER"), ui.dirty = 1, ui.sp = 0; else app_say("ENREGISTREMENT COUPE", "ARP : CLAVIER EN PAS");
+}
+static void track_go(int t) { if (t != ui.t && ui.rec && seq_take(2)) rec_stop(); ui.t = t, ui.preset = -1, ui.dh = ui.dm = ui.dk = 1; if (!page_ok(ui.pg)) ui.pg = 2; }
 /* au-dela de la longueur d'une piste : ses pas ranges s'il y en a, sinon elle se repete */
 static int step_src(int p, int t, int s)
 {
@@ -370,7 +388,7 @@ static void undo(int d)                                  /* -1 : annule ; 1 : re
         s = hist[j].u.s, hist[j].u.s = *seq_kit(hist[j].i);
         if (hist[j].i != ui.t) track_go(hist[j].i);
         sound_put(&s), ui.preset = -1, cat(cat(b, "SON : "), SEQ_TRACKS[ui.t]);
-    } else { LK(seq_pat_swap(hist[j].i, &hist[j].u.p)); ui.held = 0, catn(cat(b, "PATTERN "), hist[j].i + 1); }
+    } else { LK((seq_take(0), seq_pat_swap(hist[j].i, &hist[j].u.p))); ui.gest++, ui.held = 0, catn(cat(b, "PATTERN "), hist[j].i + 1); }
     ui.dirty = ui.dm = ui.dk = 1, app_say(d < 0 ? "ANNULE" : "REFAIT", b);
 }
 static void step_add(int k, int d)                       /* un champ des pas tenus, relatif */
@@ -395,7 +413,10 @@ static int confirm(int what, const char *a, const char *b)       /* 1 : le meme 
 }
 
 /* ------------------------------------------------------------ la memoire --- */
-static uint8_t blob[SEQ_BLOB] POOL;
+/* il vit au bout du tampon ou la page envoie un projet : seul un projet presque plein va jusque-la, et alors abime le dit */
+#define blob (seq_buffer() + SEQ_FULL - SEQ_BLOB)
+static uint32_t proj_n, proj_in;                         /* la taille du dernier projet recu, de celui qui arrive */
+static int abime;
 static uint32_t saved[PROJ_N];                           /* l'empreinte de chaque bloc range, 0 : jamais range */
 _Static_assert(PROJ_N == SEQ_BLOBS && SEQ_BLOB == PLAT_STORE_MAX, "les blocs du moteur sont ceux de la machine");
 static uint32_t print_of(int n) { uint32_t h = 2166136261u; int i; for (i = 0; i < n; i++) h = (h ^ blob[i]) * 16777619u; return h | 1u; }
@@ -407,7 +428,7 @@ static void kit_put(int t, const char *n)
 static void project_new(void)                            /* aucun pas ; deux synthes prets pour les melodies */
 {
     LK(seq_init(1)); kit_put(10, "PLUCK CARRE"), kit_put(11, "SUPER SCIE");
-    hp = hn = 0, ui.none = 0, ui.dj = 64, ui.held = 0, ui.nkey = ui.nstep = -1;
+    hp = hn = 0, ui.none = 0, ui.dj = 64, ui.held = 0, ui.nkey = -1;
 }
 static void project_load(void)                           /* rien de sauve : un projet vide */
 {
@@ -415,14 +436,14 @@ static void project_load(void)                           /* rien de sauve : un p
     project_new();
     for (i = 0; i < PROJ_N; i++) saved[i] = 0;
     ui.loaded = 0;
-    if ((n = plat_store_load(OBJ_PROJ0, blob, sizeof blob)) <= 0) return;
+    if ((n = plat_store_load(OBJ_PROJ0, blob, SEQ_BLOB)) <= 0) return;
     LK(i = seq_unblob(0, blob, n));
     if (!i) { ui.loaded = -1; return; }
     saved[0] = print_of(n);
     for (i = 1; i < PROJ_N; i++) {
         int ok = 0;
         if (i & 1) LK(seq_clear((i - 1) >> 1));
-        if ((n = plat_store_load((uint32_t)(OBJ_PROJ0 + i), blob, sizeof blob)) > 0) LK(ok = seq_unblob(i, blob, n));
+        if ((n = plat_store_load((uint32_t)(OBJ_PROJ0 + i), blob, SEQ_BLOB)) > 0) LK(ok = seq_unblob(i, blob, n));
         if (ok) saved[i] = print_of(n); else bad++;
     }
     ui.loaded = bad ? -bad : 1;
@@ -431,6 +452,8 @@ static void project_save(void)                           /* seulement ce qui a c
 {
     int k, i, n, rc = 0;
     if (seq_mode()) { app_say("ARRETE D'ABORD", "PUIS SAUVE"); return; }
+    if (proj_n > SEQ_FULL - SEQ_BLOB) proj_n = 0;
+    if (proj_in > SEQ_FULL - SEQ_BLOB) abime = 1;
     for (k = 1; k <= PROJ_N && !rc; k++) {
         uint32_t h; i = k % PROJ_N, n = seq_blob(i, blob), h = print_of(n);
         if (h == saved[i]) continue;
@@ -465,18 +488,29 @@ static void samples_load(int n)                          /* la reserve, ou les s
 }
 /* Fichier 1, le projet de la page (SQT3) : il attend en memoire d'etre complet, puis remplace celui qui est ouvert. Rien
  * n'est ecrit dans la flash : la sauvegarde d'avant reste jusqu'a SAVE. */
-static uint32_t proj_n;                                  /* la taille du dernier projet recu */
 static int project_take(uint32_t size)
 {
     int ok;
-    LK(ok = seq_read((int)size));
+    if (abime) ok = 0; else LK(ok = seq_read((int)size));
+    proj_in = 0;
     if (!ok) { app_say("PROJET REFUSE", "RIEN N'A CHANGE"); return -1; }
-    proj_n = size, ui.loaded = 2, hp = hn = 0, ui.nkey = ui.nstep = -1, ui.held = 0, ui.dirty = 1, track_go(ui.t), app_say("PROJET RECU", "SAVE POUR LE GARDER");
+    proj_n = size, ui.loaded = 2, hp = hn = 0, ui.nkey = -1, ui.held = 0, ui.dirty = 1, track_go(ui.t), app_say("PROJET RECU", "SAVE POUR LE GARDER");
     ui.msg_until += 3000u;
     return 0;
 }
+/* Fichier 2, lecture seule : l'etat de la machine, pour comprendre a distance ce qui coince. */
+static char etat[96];
+static uint32_t etat_dire(void)
+{
+    char *d = etat;
+    d = catn(cat(d, "charge="), (int)plat_cpu_pct()), d = catn(cat(d, " pointe="), (int)(load_max / 1393u)), d = catn(cat(d, " retards="), (int)plat_xruns());
+    d = catn(cat(d, " coeur2="), plat_cpu2_on()), d = catn(cat(d, " raison="), plat_cpu2_gave_up()), d = catn(cat(d, " erreurs="), (int)plat_cpu2_bad());
+    d = catn(cat(d, " pile="), (int)plat_cpu2_stack()), d = catn(cat(d, " eco="), seq_eco);
+    return (uint32_t)(d - etat);
+}
 int app_file(uint32_t i, plat_file_info_t *f)
 {
+    if (i == 2) { f->name = "etat.txt", f->kind = PLAT_FK_TEXT, f->flags = PLAT_FF_READ, f->size = etat_dire(), f->room = sizeof etat; return 0; }
     if (i == 1) { f->name = "projet.sqt", f->kind = PLAT_FK_PROJECT, f->flags = PLAT_FF_READ | PLAT_FF_WRITE, f->size = proj_n, f->room = SEQ_FULL; return 0; }
     if (i) return -1;
     f->name = "samples.sqb", f->kind = PLAT_FK_BANK, f->flags = PLAT_FF_READ | PLAT_FF_WRITE | PLAT_FF_DELETE, f->size = (uint32_t)res_size(), f->room = RES_BANK;
@@ -486,11 +520,12 @@ int app_file_busy(void) { return seq_mode() != 0; }      /* une ecriture coupe l
 int app_file_read(uint32_t i, uint32_t off, uint8_t *dst, uint32_t n)
 {
     if (i == 1) { if (off > proj_n || n > proj_n - off) return -1; memcpy(dst, seq_buffer() + off, n); return 0; }
+    if (i == 2) { if (off > sizeof etat || n > sizeof etat - off) return -1; memcpy(dst, etat + off, n); return 0; }
     return i ? -1 : res_read((int)off, dst, (int)n);
 }
 int app_file_begin(uint32_t i, uint32_t size)
 {
-    if (i == 1) { proj_n = 0; if (size > SEQ_FULL) return -1; app_say("PROJET", "RECEPTION..."); return 0; }
+    if (i == 1) { proj_n = 0, abime = 0; if (size > SEQ_FULL) return -1; proj_in = size; app_say("PROJET", "RECEPTION..."); return 0; }
     if (i || size > RES_BANK) return -1;
     samples_load(0), recu = 0, app_say("SAMPLES", "RECEPTION...");       /* plus rien ne lit la reserve pendant qu'elle s'efface */
     return res_begin((int)size);
@@ -532,6 +567,7 @@ static void go(int g)
     ui.pg = p, ui.dm = ui.dk = 1;
 }
 static int stopped(const char *b) { if (seq_mode()) app_say("ARRETE D'ABORD", b); return !seq_mode(); }
+static int keyboard(void) { int k = kind(); return ui.notes && k != 'l' && k != 'd' && k != 'n' && k != 'p'; }
 static void release_all(void) { ui.held = 0, ui.dm = ui.dk = 1; }
 static void button(int b, int sel)
 {
@@ -562,6 +598,7 @@ static void button(int b, int sel)
         else if (confirm(1, "RELIRE LA SAUVEGARDE ?", "REFAIS POUR OUI")) project_load(), ui.dirty = 0, track_go(ui.t), app_say("PROJET RELU", "");
         break;
     case B_PLAY:
+        if (ui.rec && seq_take(2)) rec_stop();           /* la prise finie, on l'ecoute */
         if (m) LK(seq_play(0, 0));
         else if (sel || kind() == 'n') { LK(seq_play(2, sel ? 0 : ui.line)); if (!seq_mode()) app_say("SONG VIDE", "REGLE FOIS SUR 1"); }
         else LK(seq_play(1, 0));
@@ -572,7 +609,13 @@ static void button(int b, int sel)
         if (sel) undo(-1);
         else if (kind() == 'p' && ui.none && !seq_used(seq_now(12))) app_say("CHOISIS D'ABORD", "UN PATTERN");
         else if (kind() == 'p') { if (confirm(2, "VIDER CE PATTERN ?", "REFAIS POUR OUI")) { ui.gest++, keep(H_PAT, seq_now(12), GESTE, 0); LK(seq_clear(seq_now(12))); ui.dirty = ui.dm = 1, app_say("PATTERN VIDE", ""); } }
-        else ui.rec = !ui.rec, ui.at = 0, ui.gest++, ui.dm = 1, app_say(!ui.rec ? "ENREGISTREMENT COUPE" : seq_mode() ? "ENREGISTRE LES NOTES" : "NOTE PAR NOTE", !ui.rec ? "" : !ui.notes ? "ARP : CLAVIER EN NOTES" : seq_mode() ? "" : "ALGORITHM : SAUTE UN PAS");
+        else if (ui.rec) rec_stop();
+        else {
+            LK(seq_take(0)); ui.rec = 1, ui.gest++, ui.dh = 1;
+            if (!ui.notes) ui.notes = 1, release_all();  /* sans clavier de notes, rien a enregistrer */
+            if (!keyboard()) ui.pg = 0;
+            ui.dm = ui.dk = 1, app_say("PRET : JOUE", m && ui.t < SEQ_MEL ? "TES NOTES S'AJOUTENT" : m ? "TA PRISE REMPLACE LA PISTE" : "CA PART A LA 1RE NOTE");
+        }
         break;
     case B_OCTDN: case B_OCTUP: {
         int d = b == B_OCTUP ? 1 : -1; char c[16];
@@ -684,24 +727,17 @@ static void note_down(int k)
 {
     int n = clamp(k - 7 + 12 * ui.oct, -36, 60), kick = ui.t < 2 || engine() == ENG_KICK, s = -1;           /* le DO du milieu joue la note de base du son */
     if (ui.rec) keep(H_PAT, seq_now(12), GESTE, 0);
-    LK((track_on(seq_track(ui.t), patch_root(seq_kit(ui.t)) + (float)n, .8f, 0), kick ? seq_kick() : (void)0, s = ui.rec ? seq_rec(ui.t, n, 0) : -1));
-    if (ui.rec && !seq_mode()) {                         /* a l'arret : note par note */
-        int p = seq_now(12), len = seq_track_get(p, ui.t, TK_LEN), a = ui.at < len ? ui.at : 0; char c[16];
-        LK((seq_step_set(p, ui.t, a, SK_FLAGS, SF_ON), seq_step_set(p, ui.t, a, SK_NOTE, n), seq_step_set(p, ui.t, a, SK_GATE, 5)));
-        catn(cat(c, "PAS "), a + 1), app_say(c, a + 1 == len ? "FIN : RETOUR AU PAS 1" : ""), ui.at = a + 1 < len ? a + 1 : 0, ui.sp = ui.at / 16, ui.dirty = ui.dm = 1;
-    }
-    if (ui.nkey >= 0 && ui.nt != ui.t) LK(track_off(seq_track(ui.nt)));          /* la note d'avant, sur une autre piste */
-    ui.nkey = k, ui.nstep = s, ui.nt = ui.t, ui.nat = plat_ms(), ui.hpat = seq_now(12);
-    if (s >= 0) ui.dirty = ui.dm = 1;
+    if (ui.nkey >= 0 && ui.nt != ui.t) LK((seq_rec_end(0), seq_hand(ui.nt, 0)));  /* la note d'avant, sur une autre piste */
+    LK((s = ui.rec ? seq_rec(ui.t, n, 0) : -1, seq_hand(ui.t, 1), track_on(seq_track(ui.t), patch_root(seq_kit(ui.t)) + (float)n, .6f, 0), kick ? seq_kick() : (void)0));          /* la force d'un pas : on reentend ce qu'on a joue */
+    ui.nkey = k, ui.nt = ui.t;
+    if (s >= 0) ui.sp = s / 16, ui.dirty = ui.dm = ui.dh = 1;
 }
 static void note_up(int k)
 {
     if (k != ui.nkey) return;
-    LK(track_off(seq_track(ui.nt)));                     /* la piste choisie a pu changer entre-temps */
-    if (ui.nstep >= 0) LK(seq_step_set(ui.hpat, ui.nt, ui.nstep, SK_GATE, clamp((int)((plat_ms() - ui.nat) * (uint32_t)seq_bpm_get() / 1875u), 1, 128)));     /* un huitieme de pas : 1875 / BPM ms */
-    ui.nkey = ui.nstep = -1;
+    LK((seq_rec_end(0), seq_hand(ui.nt, 0)));            /* la piste choisie a pu changer entre-temps */
+    ui.nkey = -1;
 }
-static int keyboard(void) { int k = kind(); return ui.notes && k != 'l' && k != 'd' && k != 'n' && k != 'p'; }
 /* l'animation de demarrage (fm1/demarrage.gif, tools/anim.py) : quatre tours, ou jusqu'a la premiere touche */
 enum { INTRO_TOURS = 4, INTRO_Y = (240 - ANIM_H) / 2 };
 static uint8_t intro;                                    /* 2 : elle joue ; 1 : a effacer ; 0 : finie */
@@ -735,6 +771,7 @@ static void input(void)
 {
     static uint8_t role[NKEYS];                          /* ce que la touche a declenche : 1 blanche, 2 noire, 3 note */
     uint32_t keys = plat_keys(), btn = plat_buttons(), sel = btn >> B_SEL & 1u; int k, i, e;
+    if (ui.rec && seq_take(2) == 2) rec_stop();          /* pleine : quatre mesures */
     if (intro && (keys | btn)) intro = 1;                /* la touche fait aussi son effet */
     if ((btn ^ ui.btn) >> B_SEL & 1u) ui.dm = 1;
     for (k = 0; k < NB; k++) if ((btn >> k & 1u) && !(ui.btn >> k & 1u)) {
@@ -765,7 +802,6 @@ static void input(void)
     if ((e = plat_enc(EN_SELECT))) { if (ui.held) step_add(SK_ROLL, e); else track_go(((ui.t + e) % SEQ_T + SEQ_T) % SEQ_T); }
     if ((e = plat_enc(EN_ALGO))) {
         if (ui.held) step_add(SK_NOTE, e);
-        else if (ui.rec && ui.notes && !seq_mode()) { int n = seq_track_get(seq_now(12), ui.t, TK_LEN); ui.at = ((ui.at + e) % n + n) % n, ui.sp = ui.at / 16, ui.dm = 1; }
         else if (usable(P_ALGO)) { char c[12]; set(P_ALGO, get(P_ALGO, 0) + e), catn(c, get(P_ALGO, 0) + 1), app_say("CABLAGE", c); }
         else app_say("PAS DE CABLAGE ICI", ENG_NAMES[engine()]);
     }
@@ -832,7 +868,6 @@ static void draw_grid(void)                              /* douze pistes, seize 
             if (s >= len) { cv_rect(x, y + 8, 9, 1, t == ui.t ? C_GRAY : C_DIM); if (seq_step_get(p, t, step_src(p, t, s), SK_FLAGS) & SF_ON) cv_rect(x + 3, y + 3, 3, 4, C_GRAY); continue; }        /* un point : elle se repete */
             c = f & SF_ON ? (off ? C_GRAY : f & SF_ACC ? C_HI : C_AMB) : t == ui.t ? C_DIM : C_LINE;
             if (at == s) c = f & SF_ON ? C_WHITE : C_GRAY;
-            if (t == ui.t && s == ui.at && ui.rec && ui.notes && !seq_mode()) c = ORANGE;                        /* la prochaine note ira la */
             cv_rect(x, y + 1, 9, 8, c);
             if ((t == ui.t || (f & SF_ON)) && (lk[t] >> i & 1)) cv_rect(x + 3, y + 3, 3, 3, ORANGE);
         }
@@ -958,6 +993,8 @@ static void draw_tempo(void)
     catn(b, seq_bpm_get()), mid(0, 240, 14, &FONT_L, b, C_WHITE), mid(0, 240, 48, &FONT_XS, "BPM", C_GRAY);
     cat(catn(cat(catn(cat(b, "CHARGE "), (int)plat_cpu_pct()), "%  POINTE "), (int)(load_max / 1393u)), "%"), mid(0, 240, 76, &FONT_B, b, C_AMB);
     cat(catn(cat(b, "VERROUS "), n), " / 512"), mid(0, 240, 98, &FONT_B, b, C_AMB);
+    if (plat_cpu2_on()) cat(b, seq_eco ? "2 COEURS, ALLEGE" : "2 COEURS"); else catn(cat(b, "1 COEUR, CODE "), plat_cpu2_gave_up());
+    mid(0, 240, 61, &FONT_XS, b, plat_cpu2_on() ? C_GRAY : ORANGE);
     mid(0, 240, 122, &FONT_XS, ui.dirty ? "PAS ENCORE SAUVE" : ui.loaded ? "PROJET SAUVE" : "PROJET VIDE", ui.dirty ? ORANGE : C_GRAY);
 }
 static void draw_pick(void)                              /* SEL tenu */
@@ -973,12 +1010,12 @@ static void draw_help(void)                              /* le bouton tenu dit c
         {B_EDIT, {"EDIT : LE SON", "REAPPUIE : PAGE SUIVANTE", "ONDE : SINUS, TRI, SCIE, CARRE", "PRESETS : UN AUTRE SON", "SEL + EDIT : SON AU HASARD"}},
         {B_ENV, {"ENV : LES ENVELOPPES", "REAPPUIE : SINUS SUIVANT", "ATTAQUE, DECLIN, MAINTIEN,", "RELACHE : LA DUREE DU SON"}},
         {B_LFO, {"LFO : CE QUI BOUGE", "REAPPUIE : LFO 2, CONNEXIONS", "CONNEXIONS : CHOISIS LA SOURCE,", "LA CIBLE ET LA QUANTITE"}},
-        {B_FX, {"FX : LES EFFETS", "REAPPUIE : PAGE SUIVANTE", "FILTRE ET DISTORSION", "SORTIE : VOLUME, SIDECHAIN", "ECHO : A DOSER PAR PISTE"}},
+        {B_FX, {"FX : LES EFFETS", "REAPPUIE : PAGE SUIVANTE", "FILTRE ET DISTORSION", "SORTIE : VOLUME, SIDECHAIN", "ESPACE : ECHO, REVERB, LARGEUR", "LARSEN, ET LE TYPE DE FILTRE"}},
         {B_SEQ, {"SEQ : PATTERNS ET SONG", "BLANCHE : CHOISIT UN PATTERN", "SEL + BLANCHE : COPIE ICI", "REC DEUX FOIS : VIDE", "SEL + SEQ : MORCEAU DEMO"}},
         {B_ARP, {"ARP : PAS OU NOTES", "NOIRES, HORS CLAVIER DE NOTES :", "1 FILL   2 MONTEE   3 FIN DROP", "4 MUTES   5 ANNULER   6 COUPER", "7 PATTERN SUIVANT   8-11 STUTTER", "SEL + ARP : REFAIRE"}},
         {B_SAVE, {"SAVE : GARDER", "GARDE LE PROJET (A L'ARRET)", "SEL + SAVE : RELIRE", "SEL + GLO : NOUVEAU PROJET"}},
         {B_PLAY, {"PLAY : LANCER, ARRETER", "SEL + PLAY : LE SONG"}},
-        {B_REC, {"REC : ENREGISTRER", "ARP D'ABORD : CLAVIER EN NOTES", "EN LECTURE : CE QUE TU JOUES", "A L'ARRET : NOTE PAR NOTE", "SEL + REC : ANNULER"}},
+        {B_REC, {"REC : ENREGISTRER", "JOUE : CA PART A LA 1RE NOTE", "REC OU PLAY : FIN DE LA PRISE", "QUATRE MESURES AU PLUS", "SEL + REC : ANNULER"}},
     };
     int i, j;
     if (ui.help == B_HOME) { draw_patterns("BLANCHE : PATTERN, SANS QUITTER LA PAGE"); return; }
@@ -1032,7 +1069,7 @@ static void lights(void)
 void app_init(void)
 {
 #ifndef SITE                                             /* l'emulateur, lui, va bien plus vite avec un seul coeur */
-    if (!plat_cpu2_set(1)) seq_two = plat_cpu2_run, seq_join = plat_cpu2_wait;
+    if (!plat_cpu2_set(1)) seq_two = plat_cpu2_run, seq_join = plat_cpu2_wait, seq_ticks = plat_ticks24;
 #endif
     preset_sort(), samples_load(res_open(&RES)), project_load();
 }
