@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "live.h"
 #include "echo.h"
+#include "reverb.h"
 
 const char *const SEQ_TRACKS[SEQ_T] = {"KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PERC", "SAMPLE", "ACID", "BASSE", "STAB", "LEAD"};
 static const char *const KIT[SEQ_T] = {"HARDTEK SEC", "GABBER 95", "SNARE TEK", "CLAP RAVE", "CHARLEY SALE", "CHARLEY OUVERT", "CONGA TRIBE", "", "ACIDE SCIE", "OFFBEAT RONDE", "STAB RAVE", "SYNTHE RAVE"};
@@ -14,7 +15,7 @@ static const step_t EMPTY = {0, 0, 5, 0, 0};
 _Static_assert(sizeof(step_t) == 5 && sizeof(((pat_t *)0)->s) <= 4000 && sizeof(pat_t) - sizeof(((pat_t *)0)->s) <= 4000, "un pattern tient dans deux secteurs de 4 Ko");
 
 /* les dates sont comptees en pas de l'horloge generale : changer de tempo ne decale rien */
-typedef struct { clk_t next, off, rnext; int rlen, step, iter, rleft, hits; float note, vel, g, ec; long last; uint8_t lk[(LOCK_N + 7) / 8], play, held, skip; } run_t; /* held : off est a venir ; skip : le prochain pas vient d'etre joue a la main */
+typedef struct { clk_t next, off, rnext; int rlen, step, iter, rleft, hits; float note, vel, g, ec, rc; long last; uint8_t lk[(LOCK_N + 7) / 8], play, held, skip; } run_t; /* held : off est a venir ; skip : le prochain pas vient d'etre joue a la main */
 #ifndef SEQ_BUF
 #define SEQ_BUF 140000
 #endif
@@ -36,11 +37,14 @@ static struct {
     clk_t now, start;                    /* start : le debut du pattern */
     fx_t fx;
     echo_t echo;
+    reverb_t rev;
     clk_t dfrom, dto, roll, mat, stat;   /* le drop, le prochain coup du roulement, le mute et le stutter attendus */
     int drop, drise, mwant, mpend;       /* drop : 0 rien, 1 attend, 2 en cours */
     float sk, sg, sd;                    /* sidechain : le suiveur, et le meme adouci */
     float kf, kb, kd;                    /* suiveur du kick ; kb : sa valeur au dernier multiple de 16 trames */
     uint32_t seed, seed0;
+    int tk, tt, tp, tlast, ron, rt, rk, rp;                                      /* la prise : etat, piste, pattern, dernier pas ; la note tenue : piste, pas, pattern */
+    clk_t t0, rat;                       /* le debut de la prise, celui de la note */
     float out[2 * SEQ_MAX];
     uint8_t buf[SEQ_BUF];
 } S BIG;
@@ -170,13 +174,13 @@ void seq_init(uint32_t seed)
         track_init(&S.t[i], seed + 10 + (uint32_t)i);
         if (!KIT[i][0]) patch_sample(&p, 0, "BREAK MAISON"), p.p[P_SLICES] = 4, S.kit[i] = p, track_patch(&S.t[i], &p);
         else if (preset_named(KIT[i], &p)) S.kit[i] = p, track_patch(&S.t[i], &p);
-        S.lev[i] = LEVELS[i], S.side[i] = 0, S.r[i].g = S.r[i].ec = 0, S.r[i].rleft = S.r[i].hits = 0, S.r[i].held = 0, S.r[i].play = 0;
+        S.lev[i] = LEVELS[i], S.side[i] = 0, S.r[i].g = S.r[i].ec = S.r[i].rc = 0, S.r[i].rleft = S.r[i].hits = 0, S.r[i].held = 0, S.r[i].play = 0;
         for (k = 0; k < (int)sizeof S.r[i].lk; k++) S.r[i].lk[k] = 0;
     }
     for (i = 0; i < SEQ_SONG; i++) S.song[i].pat = S.song[i].rep = 0, S.song[i].mute = 0;
     S.bpm = 175, S.mode = S.cur = S.want = S.line = S.rep = S.fill = S.mute = 0;
-    S.dmask = CUT0, S.drop = S.drise = S.mwant = S.mpend = 0, S.sk = S.sg = 0, S.sd = p2(-9.97f / (.45f * SR)), fx_init(&S.fx, S.seed0 ^ 0xA5A5), echo_init(&S.echo);
-    S.pos = S.now = S.start = 0, S.kf = S.kb = 0, S.kd = p2(-9.97f / (.3f * SR)), S.seed = S.seed0;
+    S.dmask = CUT0, S.drop = S.drise = S.mwant = S.mpend = 0, S.sk = S.sg = 0, S.sd = p2(-9.97f / (.45f * SR)), fx_init(&S.fx, S.seed0 ^ 0xA5A5), echo_init(&S.echo), reverb_init(&S.rev);
+    S.tk = S.ron = 0, S.rt = -1, S.pos = S.now = S.start = 0, S.kf = S.kb = 0, S.kd = p2(-9.97f / (.3f * SR)), S.seed = S.seed0;
 }
 
 /* ---- le projet en octets : seulement ce qui n'est pas vide ---- */
@@ -187,7 +191,7 @@ int seq_write(void)
     uint8_t *o = S.buf; int p, t, s, i, n;
 #define B(x) *o++ = (uint8_t)(x)
 #define W(x) B((x) & 255), B((x) >> 8)
-    B('S'), B('Q'), B('T'), B('4'), W(S.bpm);
+    B('S'), B('Q'), B('T'), B('5'), W(S.bpm);
     for (t = 0; t < SEQ_T; t++) patch_write(&S.kit[t], o), o += PATCH_BYTES, B(S.lev[t]);
     for (p = 0; p < SEQ_P; p++) {
         const pat_t *q = &S.p[p]; uint8_t *at;
@@ -220,11 +224,11 @@ static int patch_same(const patch_t *a, const patch_t *b)
 }
 static int parse(int len, int apply)     /* un premier passage verifie tout, le second applique */
 {
-    const uint8_t *b = S.buf; int at = 0, p, t, i, n, pb = PATCH_BYTES, old, live; patch_t k;          /* old : SQT1, d'avant les samples ; live : SQT3, avec le sidechain ; SQT4 : les ondes */
+    const uint8_t *b = S.buf; int at = 0, p, t, i, n, pb = PATCH_BYTES, old, live; patch_t k;          /* old : SQT1, d'avant les samples ; live : SQT3, avec le sidechain ; SQT4 : les ondes ; SQT5 : le larsen */
 #define NEED(x) if (at + (x) > len) return 0
     NEED(6);
-    if (b[0] != 'S' || b[1] != 'Q' || b[2] != 'T' || b[3] < '1' || b[3] > '4') return 0;
-    old = b[3] == '1', live = b[3] >= '3'; if (b[3] < '4') pb = old ? PATCH_OLD : PATCH_MID;
+    if (b[0] != 'S' || b[1] != 'Q' || b[2] != 'T' || b[3] < '1' || b[3] > '5') return 0;
+    old = b[3] == '1', live = b[3] >= '3'; if (b[3] < '5') pb = old ? PATCH_OLD : b[3] < '4' ? PATCH_MID : PATCH_WAV;
     n = b[4] | b[5] << 8, at = 6;
     if (n < 40 || n > 300) return 0;
     if (apply) seq_bpm(n);
@@ -276,7 +280,7 @@ static int parse(int len, int apply)     /* un premier passage verifie tout, le 
 #undef NEED
     return at == len;
 }
-int seq_read(int len) { return len > 0 && len <= (int)sizeof S.buf && parse(len, 0) && parse(len, 1); }
+int seq_read(int len) { if (len <= 0 || len > (int)sizeof S.buf || !parse(len, 0)) return 0; S.tk = S.ron = 0; return parse(len, 1); }
 
 /* ---- le projet en blocs ---- */
 _Static_assert(SEQ_T * SEQ_S * 5 <= SEQ_BLOB && 28 + 4 * SEQ_L <= SEQ_BLOB && 6 + SEQ_T * (PATCH_BYTES + 2) + 4 * SEQ_SONG + 2 <= SEQ_BLOB, "un bloc tient dans un secteur");
@@ -285,7 +289,7 @@ int seq_blob(int i, uint8_t *o)
     uint8_t *a = o; int t, k; const pat_t *q;
     if (!IN(i, SEQ_BLOBS)) return 0;
     if (!i) {
-        *o++ = 'S', *o++ = 'N', *o++ = 'K', *o++ = '2', *o++ = (uint8_t)S.bpm, *o++ = (uint8_t)(S.bpm >> 8);
+        *o++ = 'S', *o++ = 'N', *o++ = 'K', *o++ = '3', *o++ = (uint8_t)S.bpm, *o++ = (uint8_t)(S.bpm >> 8);
         for (t = 0; t < SEQ_T; t++) patch_write(&S.kit[t], o), o += PATCH_BYTES, *o++ = S.lev[t], *o++ = S.side[t];
         for (k = 0; k < SEQ_SONG; k++) *o++ = S.song[k].pat, *o++ = S.song[k].rep, *o++ = (uint8_t)S.song[k].mute, *o++ = (uint8_t)(S.song[k].mute >> 8);
         *o++ = (uint8_t)S.dmask, *o++ = (uint8_t)(S.dmask >> 8);
@@ -307,9 +311,10 @@ int seq_unblob(int i, const uint8_t *b, int len)
 {
     int t, k, n; patch_t p; pat_t *q;
     if (!IN(i, SEQ_BLOBS)) return 0;
+    S.tk = S.ron = 0;
     if (!i) {
-        const int pn = len > 3 && b[3] == '1' ? PATCH_MID : PATCH_BYTES, pb = pn + 2; const uint8_t *g = b + 6 + SEQ_T * pb;                 /* SNK1 : d'avant les ondes */
-        if (len != 6 + SEQ_T * pb + 4 * SEQ_SONG + 2 || b[0] != 'S' || b[1] != 'N' || b[2] != 'K' || (b[3] != '1' && b[3] != '2')) return 0;
+        const int pn = len > 3 && b[3] == '1' ? PATCH_MID : len > 3 && b[3] == '2' ? PATCH_WAV : PATCH_BYTES, pb = pn + 2; const uint8_t *g = b + 6 + SEQ_T * pb;                 /* SNK1 : d'avant les ondes ; SNK2 : d'avant le larsen */
+        if (len != 6 + SEQ_T * pb + 4 * SEQ_SONG + 2 || b[0] != 'S' || b[1] != 'N' || b[2] != 'K' || b[3] < '1' || b[3] > '3') return 0;
         n = b[4] | b[5] << 8;
         if (n < 40 || n > 300 || g[4 * SEQ_SONG + 1] > 15) return 0;
         for (t = 0; t < SEQ_T; t++) { const uint8_t *z = b + 6 + t * pb; if (!patch_read(&p, z, pn) || z[pb - 2] > 127 || z[pb - 1] > 127) return 0; }
@@ -347,13 +352,94 @@ static void restore(int t)               /* les reglages verrouilles reprennent 
         r->lk[i >> 3] &= (uint8_t)~(1 << (i & 7));
     }
 }
+/* ---- enregistrer ---- */
+static int swing(const pat_t *p, int t, int k) { return k & 1 ? (p->swing - 50) * divi(LENS[p->spd[t]], 50) : 0; }
+static int where(const pat_t *p, int t, int k, int o)                            /* o unites apres la place du pas k : en 48es de pas */
+{
+    const int len = LENS[p->spd[t]]; int x;
+    o -= swing(p, t, k), x = divi((o < 0 ? -o : o) * 48 + len / 2, len);
+    return o < 0 ? -x : x;
+}
+static int mag(int x) { return x < 0 ? -x : x; }
+static void unlock(pat_t *p, int t, int s) { int i; for (i = p->nl; i-- > 0;) if (p->l[i].t == t && (s < 0 || p->l[i].s == s)) p->l[i] = p->l[--p->nl]; }
+void seq_hand(int t, int on)
+{
+    if (!IN(t, SEQ_T)) return;
+    if (on) S.r[t].held = 0, S.r[t].rleft = 0; else if (!S.r[t].held) track_off(&S.t[t]);
+}
+void seq_rec_end(int tied)
+{
+    pat_t *p = &S.p[S.rp]; const int t = S.rt; int len, d, g, k; step_t *s, c;
+    if (!S.ron) return;
+    S.ron = 0, s = &p->s[t][S.rk], len = LENS[p->spd[t]], d = gap(S.rat, S.now);
+    if (!(s->f & SF_ON)) return;
+    if (d < 0 || d > SEQ_S * len) d = SEQ_S * len;
+    g = divi(d + (tied ? len / 8 - 1 : len / 16), len / 8), g = g < 1 ? 1 : g;
+    s->gate = (uint8_t)(g > 128 ? 128 : g), c = *s, c.f = SF_ON | SF_SLIDE;
+    if (S.tk == 1 && S.tt == t && S.kit[t].engine == ENG_SINE4) for (k = S.rk + 16; (g -= 128) > 0 && k < SEQ_S; k += 16) {          /* plus d'une mesure : elle continue sans refrapper */
+        c.gate = (uint8_t)(g > 128 ? 128 : g), p->s[t][k] = c;
+        if (k >= p->len[t]) p->len[t] = (uint8_t)((k | 15) + 1);
+    }
+}
+static void take_open(int t)
+{
+    pat_t *p = &S.p[S.cur]; run_t *r = &S.r[t]; int s;
+    restore(t), unlock(p, t, -1);
+    for (s = 0; s < SEQ_S; s++) p->s[t][s] = EMPTY;
+    S.tk = 1, S.tt = t, S.tp = S.cur, S.t0 = S.now, S.tlast = -1, p->len[t] = S.mode ? SEQ_S : 16;
+    if (!S.mode) return;
+    if (gap(S.now, r->next) < LENS[p->spd[t]] / 2) r->step &= 15; else r->play &= 15, r->step = r->play + 1;             /* elle garde sa place dans la mesure */
+}
+static void take_close(void)
+{
+    pat_t *p = &S.p[S.tp]; run_t *r = &S.r[S.tt]; int s, a, n = 16;
+    if (S.tk != 1) return;
+    seq_rec_end(0), S.tk = 2;
+    for (s = 0; s < SEQ_S; s++) if (p->s[S.tt][s].f & SF_ON) {                   /* des mesures entieres ; la derniere note peut deborder d'un temps */
+        a = divi(s * 8 + p->s[S.tt][s].gate + 95, 128) * 16;
+        if (a < (s | 15) + 1) a = (s | 15) + 1;
+        if (a > n) n = a > SEQ_S ? SEQ_S : a;
+    }
+    p->len[S.tt] = (uint8_t)n;
+    a = divi(n * divi(LENS[p->spd[S.tt]], STEP / 6) + 5, 6), a = a > SEQ_S ? SEQ_S : a;
+    if (p->plen < a) p->plen = (uint8_t)a;
+    if (S.mode && S.cur == S.tp) { while (r->step >= n) r->step -= n; r->iter = 0; }
+}
+int seq_take(int k) { if (k == 0 || k == 1) take_close(); if (!k) S.tk = S.ron = 0; return S.tk; }
+int seq_rec(int t, int note, int acc)
+{
+    run_t *r; pat_t *p; int k, m, n, len, u;
+    if (!IN(t, SEQ_T) || note < -36 || note > 60) return -1;
+    seq_rec_end(1);
+    if (S.tk == 1 && (S.tt != t || S.tp != S.cur)) take_close(), S.tk = 0;
+    if (!S.mode || t >= SEQ_MEL) { if (S.tk == 2) return -1; if (!S.tk) take_open(t); }
+    r = &S.r[t], p = &S.p[S.cur], len = LENS[p->spd[t]];
+    if (!S.mode) {
+        u = gap(S.t0, S.now), k = divi(u, len);
+        m = where(p, t, k, u - k * len), n = where(p, t, k + 1, u - (k + 1) * len);
+        if (mag(n) < mag(m)) k++, m = n;
+        if (k <= S.tlast) k = S.tlast + 1, m = where(p, t, k, u - k * len);      /* un pas ne porte qu'une note : la suivante se serre contre lui */
+        if (k >= SEQ_S) { take_close(); return -1; }
+        if (k >= p->len[t]) p->len[t] = (uint8_t)((k | 15) + 1);
+        S.tlast = k;
+    } else {
+        if (r->step >= p->len[t]) r->step = 0;
+        u = gap(S.now, r->next), k = r->step, m = where(p, t, k, -u), n = where(p, t, r->play, len - u);
+        if (mag(n) < mag(m) && r->play < p->len[t] && !(S.rt == t && S.rk == r->play && S.rp == S.cur && gap(S.rat, S.now) < len)) k = r->play, m = n;
+        else r->skip = 1;                /* le pas a venir : il ne rejouera pas la note */
+    }
+    restore(t), unlock(p, t, k), p->s[t][k] = EMPTY;
+    p->s[t][k].f = (uint8_t)(SF_ON | (acc ? SF_ACC : 0)), p->s[t][k].note = (int8_t)note, p->s[t][k].micro = (int8_t)(m < -23 ? -23 : m > 23 ? 23 : m);
+    S.rt = t, S.rk = k, S.rp = S.cur, S.rat = S.now, S.ron = 1;
+    return k;
+}
 static void restart(clk_t at)
 {
     int t;
-    S.start = at;
+    take_close(), S.start = at;
     for (t = 0; t < SEQ_T; t++) S.r[t].next = at, S.r[t].step = S.r[t].iter = S.r[t].rleft = 0, S.r[t].skip = 0, restore(t);
 }
-static void silence(void) { int t; live_reset(); for (t = 0; t < SEQ_T; t++) track_choke(&S.t[t]), S.r[t].held = 0, S.r[t].rleft = 0, restore(t); }
+static void silence(void) { int t; take_close(), live_reset(); for (t = 0; t < SEQ_T; t++) track_choke(&S.t[t]), S.r[t].held = 0, S.r[t].rleft = 0, restore(t); }
 void seq_play(int mode, int line)
 {
     int i;
@@ -408,18 +494,6 @@ int seq_now(int k)
 {
     if (IN(k, SEQ_T)) return S.mode ? S.r[k].play : -1;
     return k == 12 ? S.cur : k == 13 ? (S.mode == 2 ? S.line : -1) : k == 14 ? S.rep : S.want;
-}
-int seq_rec(int t, int note, int acc)
-{
-    run_t *r; pat_t *p; int k, soon;
-    if (!S.mode || !IN(t, SEQ_T) || note < -36 || note > 60) return -1;
-    r = &S.r[t], p = &S.p[S.cur];
-    soon = gap(S.now, r->next) < LENS[p->spd[t]] / 2;                            /* le pas suivant est le plus proche : il ne rejouera pas la note */
-    k = soon ? r->step : r->play;
-    if (k >= p->len[t]) k = 0;
-    if (soon) r->skip = 1;
-    p->s[t][k].f = (uint8_t)(SF_ON | (acc ? SF_ACC : 0)), p->s[t][k].note = (int8_t)note;
-    return k;
 }
 int seq_hits(int t) { return S.r[t].hits; }
 long seq_last(int t) { return S.r[t].last; }
@@ -485,7 +559,7 @@ static void play_step(int t, clk_t when)
         }
     }
     r->next += (clk_t)len, r->step++;
-    if (r->step >= p->len[t]) r->step = 0, r->iter++;
+    if (r->step >= p->len[t]) { r->step = 0, r->iter++; if (S.tk == 1 && S.tt == t) take_close(); }            /* 64 pas : la prise est pleine */
 }
 static void live_clock(int *stop)        /* ce qui tombe maintenant, et quand revenir */
 {
@@ -521,35 +595,53 @@ static void turn(void)                   /* la fin du pattern : il recommence, o
     restart(gap(at, S.now) > STEP ? S.now : at);        /* le pattern a pu etre raccourci sous nos pieds */
 }
 
-/* un morceau de 16 trames au plus, partage entre deux coeurs : chacun ses pistes et son tampon */
+/* un morceau de MORC trames au plus, partage entre deux coeurs : chacun ses pistes et son tampon. Plus il est long, moins souvent
+ * tout le code repasse par le cache de la flash ; ce qui se decide toutes les 16 trames se decide encore la : h est la limite */
+enum { MORC = 32 };
 int (*seq_two)(void (*fn)(uint32_t), uint32_t arg);
 int (*seq_join)(void);
-static struct { int n; float duck[16], o[2][48]; work_t w[2]; } J;           /* gauche, droite, et ce qui part dans l'echo ; la place de travail de chaque coeur */
+uint32_t (*seq_ticks)(void);
+int seq_eco;
+static struct { int n, h; uint16_t cost[SEQ_T]; float kb[2], duck[MORC], o[2][4 * MORC]; work_t w[2]; } J;           /* gauche, droite, ce qui part dans l'echo, puis dans la reverb ; la place de travail de chaque coeur */
 static void voices(int core, uint32_t mask)
 {
-    float a[16], b[16], *o = J.o[core]; const int n = J.n; int t, k;
-    for (k = 0; k < 48; k++) o[k] = 0;
+    static const float NUL[2]; float a[MORC], b[MORC], *o = J.o[core]; int t, k, i, n; uint32_t was_t = seq_ticks ? seq_ticks() : 0;
+    for (k = 0; k < 4 * MORC; k++) o[k] = 0;
     for (t = 0; t < SEQ_T; t++) if (mask >> t & 1) {
         float ec = S.r[t].ec, et = S.t[t].s.v[P_ECHO], g = S.r[t].g, to = (float)(S.lev[t] * S.lev[t]) / (127 * 127); const int kick = S.t[t].s.t.engine == ENG_KICK, was = S.t[t].still;
-        track_render_w(&S.t[t], a, b, n, (float)S.bpm, t < 2 || kick ? 0 : S.kb, &J.w[core]);
+        track_render_w(&S.t[t], a, b, J.n, (float)S.bpm, t < 2 || kick ? NUL : J.kb, J.h, &J.w[core]), n = J.n;
         if (S.side[t] && t > 1 && !kick) { float c = S.side[t] / 127.0f; for (k = 0; k < n; k++) a[k] *= 1 - c * J.duck[k], b[k] *= 1 - c * J.duck[k]; }
-        if (was && S.t[t].still) { for (k = 0; k < n; k++) g += .002f * (to - g); }
-        else for (k = 0; k < n; k++) g += .002f * (to - g), o[k] += a[k] * g, o[16 + k] += b[k] * g;
-        if (et > 0 || ec > 1e-4f) { for (k = 0; k < n; k++) ec += .002f * (et - ec), o[32 + k] += .5f * (a[k] + b[k]) * g * ec; S.r[t].ec = ec; } else S.r[t].ec = 0;
+        if (was && S.t[t].still) { if (g + .002f * (to - g) != g) for (k = 0; k < n; k++) g += .002f * (to - g); }
+        else for (k = 0; k < n; k++) g += .002f * (to - g), o[k] += a[k] * g, o[MORC + k] += b[k] * g;
+        for (i = 0; i < J.n; i = n) { n = i < J.h ? J.h : J.n; if (et > 0 || ec > 1e-4f) for (k = i; k < n; k++) ec += .002f * (et - ec), o[2 * MORC + k] += .5f * (a[k] + b[k]) * g * ec; else ec = 0; }
+        S.r[t].ec = ec;
+        ec = S.r[t].rc, et = seq_eco > 1 ? 0 : S.t[t].s.v[P_REV];
+        for (i = 0; i < J.n; i = n) { n = i < J.h ? J.h : J.n; if (et > 0 || ec > 1e-4f) for (k = i; k < n; k++) ec += .002f * (et - ec), o[3 * MORC + k] += .5f * (a[k] + b[k]) * g * ec; else ec = 0; }
+        S.r[t].rc = ec;
         S.r[t].g = g;
+        if (seq_ticks) { const uint32_t now = seq_ticks(), c = now - was_t; was_t = now; if (n == MORC && c < 4096 && !was) J.cost[t] = (uint16_t)(J.cost[t] + ((int)(16 * c) - J.cost[t]) / 8); }
     }
 }
 static void second(uint32_t mask) { voices(1, mask); }
+static void lent(void)                   /* l'effet se regle toutes les 16 trames */
+{
+    int up = S.drop == 2 && S.drise;
+    fx_tick(&S.fx, up ? clampf((float)gap(S.dfrom, S.now) / (float)gap(S.dfrom, S.dto), 0, 1) : -1, up && due(S.dto - 2 * STEP));
+}
 static void all_voices(void)
 {
     static const uint8_t COST[ENG_N] = {13, 12, 7, 10, 7};                       /* mesures, en gros */
-    uint32_t m[2] = {0, 0}; int w[2] = {0, 0}, t, k, c;
+    uint32_t m[2] = {0, 0}, left = 4095; int w[2] = {0, 0}, v[SEQ_T], t, k, c, i, best;
     if (!seq_two) { voices(0, 4095); return; }
-    for (t = 0; t < SEQ_T; t++) k = S.t[t].still ? 1 : COST[S.t[t].s.t.engine], c = w[1] < w[0], m[c] |= 1u << t, w[c] += k;
+    if (seq_ticks) for (t = 0; t < SEQ_T; t++) v[t] = S.t[t].still ? 400 : J.cost[t] ? J.cost[t] : 8000;                     /* muette : a peu pres rien ; jamais mesuree : une moyenne */
+    if (seq_ticks) for (i = 0; i < SEQ_T; i++) {                                 /* la plus lourde d'abord, au moins charge */
+        for (t = 0, best = -1; t < SEQ_T; t++) if (left >> t & 1 && (best < 0 || v[t] > v[best])) best = t;
+        left &= ~(1u << best), c = w[1] < w[0], m[c] |= 1u << best, w[c] += v[best];
+    } else for (t = 0; t < SEQ_T; t++) k = S.t[t].still ? 1 : COST[S.t[t].s.t.engine] + (S.t[t].la.on ? 6 : 0) + (S.t[t].w.on ? 3 : 0), c = w[1] < w[0], m[c] |= 1u << t, w[c] += k;
     if (w[1] < 10 || !seq_two(second, m[1])) { voices(0, 4095); return; }
     voices(0, m[0]);
     if (seq_join()) voices(1, m[1]);     /* le second coeur a lache : on fait sa part */
-    for (k = 0; k < 48; k++) J.o[0][k] += J.o[1][k];
+    for (k = 0; k < 4 * MORC; k++) J.o[0][k] += J.o[1][k];
 }
 
 float *seq_render(int n)
@@ -558,14 +650,11 @@ float *seq_render(int n)
     n = n < 0 ? 0 : n > SEQ_MAX ? SEQ_MAX : n;
     for (i = 0; i < 2 * SEQ_MAX; i++) S.out[i] = 0;
     for (at = 0; at < n; at += j) {      /* par morceaux, d'un evenement au suivant */
-        int stop = (16 - (int)(S.pos & 15)) * S.bpm;                             /* en unites, a partir de maintenant */
+        int stop = (MORC - (int)(S.pos & (MORC - 1))) * S.bpm;                             /* en unites, a partir de maintenant */
         if (!(S.pos & 15)) S.kb = S.kf;
         while (S.mode && due(S.start + (clk_t)(S.p[S.cur].plen * STEP))) turn();
         live_clock(&stop);
-        if (!(S.pos & 15)) {
-            int up = S.drop == 2 && S.drise;
-            fx_tick(&S.fx, up ? clampf((float)gap(S.dfrom, S.now) / (float)gap(S.dfrom, S.dto), 0, 1) : -1, up && due(S.dto - 2 * STEP));
-        }
+        if (!(S.pos & 15)) lent();
         if (S.mode) {
             clk_t end = S.start + (clk_t)(S.p[S.cur].plen * STEP), e; int last = leaving(), next;
             until(&stop, end);
@@ -585,14 +674,21 @@ float *seq_render(int n)
         j = (2 * stop + S.bpm - 1) / (2 * S.bpm);                                /* la premiere trame a moins d'une demi-trame */
         if (j < 1) j = 1;
         if (j > n - at) j = n - at;
-        for (i = 0; i < j; i++) S.sg += .02f * (S.sk * (2 - S.sk) - S.sg), J.duck[i] = S.sg, S.sk *= S.sd;
-        J.n = j, all_voices();
-        for (i = 0; i < j; i++) S.out[at + i] = J.o[0][i], S.out[at + n + i] = J.o[0][16 + i];
-        echo_run(&S.echo, J.o[0] + 32, S.out + at, S.out + at + n, j, echo_len(S.bpm));
-        fx_run(&S.fx, S.out + at, S.out + at + n, j);
-        for (i = 0; i < j; i++) S.kf *= S.kd;
-        S.pos += (uint32_t)j, S.now += (clk_t)(j * S.bpm);
+        if (seq_eco) track_large = track_large > .01f ? track_large - .01f : 0; else if (track_large < 1) track_large = track_large < .99f ? track_large + .01f : 1;
+        J.n = j, J.h = 16 - (int)(S.pos & 15), J.kb[0] = J.kb[1] = S.kb;
+        if (J.h > j) J.h = j;
+        for (i = 0; i < j; i++) { if (i == J.h) S.kb = J.kb[1] = S.kf; S.sg += .02f * (S.sk * (2 - S.sk) - S.sg), J.duck[i] = S.sg, S.sk *= S.sd, S.kf *= S.kd; }
+        all_voices();
+        for (i = 0; i < j; i++) S.out[at + i] = J.o[0][i], S.out[at + n + i] = J.o[0][MORC + i];
+        for (i = 0; i < j; i = t) t = i < J.h ? J.h : j, echo_run(&S.echo, J.o[0] + 2 * MORC + i, S.out + at + i, S.out + at + n + i, t - i, echo_len(S.bpm));
+        for (i = 0; i < j; i = t) t = i < J.h ? J.h : j, reverb_run(&S.rev, J.o[0] + 3 * MORC + i, J.duck + i, S.out + at + i, S.out + at + n + i, t - i);
+        for (i = 0; i < j; i = t) {
+            t = i < J.h ? J.h : j;
+            if (i) lent();
+            fx_run(&S.fx, S.out + at + i, S.out + at + n + i, t - i), S.pos += (uint32_t)(t - i), S.now += (clk_t)((t - i) * S.bpm);
+        }
     }
+    if (S.tk == 1 && !S.mode && gap(S.t0, S.now) > SEQ_S * LENS[S.p[S.tp].spd[S.tt]]) take_close();
     for (i = 0; i < 2 * n; i++) S.out[i] = softlim(S.out[i]);
     return S.out;
 }

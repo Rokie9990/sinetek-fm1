@@ -76,12 +76,20 @@ const param_t PARAMS[P_N] = {
     {"s3_onde", "ONDE", "", 0, W_N, SYN | SNA, STEP, 0, W_N - 1},
     {"s4_onde", "ONDE", "", 0, W_N, SYN, STEP, 0, W_N - 1},
     {"echo", "ÉCHO", "", 0, 0, ALL, LIN, 0, 1},
+    {"filtre", "FILTRE", "", 0, FT_N, ALL, STEP, 0, FT_N - 1},
+    {"larsen", "LARSEN", "", 0, 0, ALL, LIN, 0, 1},
+    {"larsen_ton", "TON", "", 51, 0, ALL, LIN, 0, 1},
+    {"largeur", "LARGEUR", "", 0, 0, ALL, LIN, 0, 1},
+    {"reverb", "RÉVERB", "", 0, 0, ALL, LIN, 0, 1},
+    {"queue", "QUEUE", "", 0, 0, KIC, LIN, 0, 1},
+    {"gonfle", "GONFLE", "ms", 84, 0, KIC, EXPO, 30, 700},
 };
 const char *const SRC_NAMES[SRC_N] = {"AUCUNE", "LFO 1", "LFO 2", "ENVELOPPE", "VÉLOCITÉ", "HASARD", "KICK"};
 const char *const DST_NAMES[DST_N] = {
     "S1 HAUTEUR", "S1 NIVEAU", "S1 FORME", "S1 FEEDBACK", "S2 HAUTEUR", "S2 NIVEAU", "S2 FORME", "S2 FEEDBACK",
     "S3 HAUTEUR", "S3 NIVEAU", "S3 FORME", "S3 FEEDBACK", "S4 HAUTEUR", "S4 NIVEAU", "S4 FORME", "S4 FEEDBACK",
-    "COUPURE", "RÉSONANCE", "DISTO", "PAN", "VOLUME", "LFO 1 VITESSE", "LFO 2 VITESSE", "LFO 1 QUANTITÉ", "LFO 2 QUANTITÉ"};
+    "COUPURE", "RÉSONANCE", "DISTO", "PAN", "VOLUME", "LFO 1 VITESSE", "LFO 2 VITESSE", "LFO 1 QUANTITÉ", "LFO 2 QUANTITÉ", "LARSEN", "TON LARSEN"};
+const char *const FT_NAMES[FT_N] = {"PASSE-BAS", "BANDE", "PASSE-HAUT", "VOYELLE"};
 const char *const ENG_NAMES[ENG_N] = {"SINUS", "KICK", "PERC", "SNARE", "SAMPLE"};
 const char *const WAVE_NAMES[W_N] = {"SINUS", "TRIANGLE", "SCIE", "CARRÉ"};
 

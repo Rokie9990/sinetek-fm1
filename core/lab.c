@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 #include "lab.h"
 #include "echo.h"
+#include "reverb.h"
 
 /* un caractere par pas : . silence, - la note continue, 0-9 a b c : demi-tons, A-M : les memes en glissant, x X : frappe */
 static const char *const RYTHMES[4][4] = {
@@ -18,6 +19,7 @@ static struct {
     float out[2 * LAB_MAX];
     uint8_t buf[PATCH_BYTES];
     echo_t echo;
+    reverb_t rev;
     char json[20480];
     int jn;
 } L;
@@ -37,7 +39,7 @@ void lab_init(uint32_t seed)
     track_init(&L.t, seed), track_init(&L.ref, seed + 1);
     preset_get(F_HARDTEK, &p), track_patch(&L.ref, &p);
     preset_get(0, &p), track_patch(&L.t, &p);
-    seq_init(seed), echo_init(&L.echo), L.sel = -1, L.seq = 0;
+    seq_init(seed), echo_init(&L.echo), reverb_init(&L.rev), L.sel = -1, L.seq = 0;
     L.on = L.refkick = L.pat = L.step = L.live = 0, L.bpm = 175;
     L.next = L.pos = 0, L.off = -1;
     L.kf = 0, L.kd = p2(-9.97f / (.3f * SR));
@@ -130,8 +132,8 @@ float *lab_render(int n)
         if (L.off >= 0 && L.pos >= L.off) track_off(&L.t), L.off = -1;
         track_render(&L.t, &l, &r, 1, (float)L.bpm, L.kf);
         track_render(&L.ref, &a, &b, 1, (float)L.bpm, 0);
-        {   float e = .5f * (l + r) * L.t.s.v[P_ECHO];
-            echo_run(&L.echo, &e, &l, &r, 1, echo_len(L.bpm));
+        {   const float z = 0, e = .5f * (l + r) * L.t.s.v[P_ECHO], v = .5f * (l + r) * L.t.s.v[P_REV];
+            echo_run(&L.echo, &e, &l, &r, 1, echo_len(L.bpm)), reverb_run(&L.rev, &v, &z, &l, &r, 1);
         }
         L.out[i] = softlim(l + a), L.out[i + n] = softlim(r + b);
         L.kf *= L.kd, L.pos += 1;
@@ -162,6 +164,7 @@ const char *lab_params_json(void)
         if (i == P_L1WAVE || i == P_L2WAVE) list("choix", ONDES, 5);
         else if (i == P_L1SYNC || i == P_L2SYNC) list("choix", CALES, 11);
         else if (i == P_DTYPE) list("choix", DISTOS, 4);
+        else if (i == P_FTYPE) list("choix", FT_NAMES, FT_N);
         else if (i == P_SLICES) list("choix", TR, 6);
         else if (i == P_SMODE) list("choix", LECT, 3);
         else if (i >= P_W1 && i <= P_W4) list("choix", WAVE_NAMES, W_N);

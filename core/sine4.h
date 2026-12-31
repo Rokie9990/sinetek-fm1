@@ -34,7 +34,7 @@ static inline void sine4_on(sine4_t *y, float note, float vel, int slide)
     for (i = 0; i < 4; i++) env_on(&y->o[i].env);
 }
 static inline void sine4_off(sine4_t *y) { int i; y->gate = 0; for (i = 0; i < 4; i++) env_off(&y->o[i].env); }
-static inline void sine4_tick(sine4_t *y, const sound_t *s, const mod_t *m)
+APART void sine4_tick(sine4_t *y, const sound_t *s, const mod_t *m)
 {
     float hz[4]; int i, j, snap = y->fresh;
     y->g = &ALGOS[(int)s->v[P_ALGO] - 1];
@@ -65,7 +65,7 @@ static inline void sine4_tick(sine4_t *y, const sound_t *s, const mod_t *m)
 }
 /* n trames, sinus par sinus, du plus haut modulateur au porteur ; le cablage en boucle, lui, se calcule trame par trame */
 static inline int sine4_can(const sine4_t *y) { return y->g && !(y->g->mod[1] & 1); }
-static inline void sine4_block(sine4_t *y, work_t *b, const float *const *ml, const float *const *lv, int n)
+APART void sine4_block(sine4_t *y, work_t *b, const float *const *ml, const float *const *lv, int n)
 {
     const algo_t *g = y->g; const float G = y->gain; int i, j, c;
     for (i = 3; i >= 0; i--) {
@@ -88,7 +88,7 @@ static inline void sine4_block(sine4_t *y, work_t *b, const float *const *ml, co
     for (i = 1; i < 4; i++) if (g->out >> i & 1) for (j = 0; j < n; j++) b->x[j] += b->o[i][j];
     for (j = 0; j < n; j++) b->x[j] *= G;
 }
-static inline float sine4_run(sine4_t *y, const mod_t *m)
+APART float sine4_run(sine4_t *y, const mod_t *m)
 {
     const algo_t *g = y->g;
     const float *w = y->w;

@@ -66,10 +66,18 @@ float *EXPORT(seq_render)(int n);                                               
 enum { SEQ_BLOB = 3840, SEQ_BLOBS = 1 + 2 * SEQ_P };
 int seq_blob(int i, uint8_t *out);                                               /* rend la taille */
 int seq_unblob(int i, const uint8_t *in, int len);                               /* 0 si refuse, et rien ne change */
-int seq_rec(int t, int note, int acc);                                           /* une note jouee a la main, posee sur le pas le plus proche ; rend le pas, -1 a l'arret */
+/* enregistrer ce qu'on joue, tel quel : la date exacte (pas et micro) et la duree. Une prise remplace la piste, 64 pas au plus : a l'arret elle part a la premiere note ;
+   en lecture, sur les pistes de melodie (SEQ_MEL et apres), elle suit la mesure. Sur les autres pistes en lecture, les notes s'ajoutent. */
+enum { SEQ_MEL = 8 };
+int seq_rec(int t, int note, int acc);                                           /* une touche enfoncee, avant track_on ; rend le pas, -1 si la prise est finie */
+void seq_rec_end(int tied);                                                      /* la touche est lachee ; tied : la note suivante la remplace */
+int seq_take(int k);                                                             /* 0 : la prochaine note ouvre une prise ; 1 : ferme la prise ; 2 : rien. Rend 0 rien, 1 en cours, 2 finie */
+void seq_hand(int t, int on);                                                    /* une touche jouee a la main (avant track_on), ou lachee : elle et le pattern ne se coupent pas */
 /* la machine a deux coeurs : seq_two confie fn(arg) au second (0 : il ne prend pas), seq_join l'attend (0 : fait) ; vides, tout se calcule ici */
 extern int (*seq_two)(void (*fn)(uint32_t), uint32_t arg);
 extern int (*seq_join)(void);
+extern int seq_eco;                                                              /* la machine est debordee : 1 la LARGEUR se ferme, 2 la reverb aussi ; 0 : tout revient */
+extern uint32_t (*seq_ticks)(void);                                              /* un compteur rapide, le meme pour les deux coeurs : les pistes se partagent selon le temps qu'elles prennent ; vide : selon une table */
 track_t *seq_track(int t);
 patch_t *seq_kit(int t);
 void seq_pat_swap(int p, pat_t *o);                                              /* pour annuler : echange un pattern et sa copie */

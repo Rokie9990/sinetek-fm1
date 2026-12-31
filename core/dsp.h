@@ -5,6 +5,8 @@
 #include <stdint.h>
 
 #define SR 44100.0f
+/* une etape dans sa propre fonction : tout reuni en une seule, le compilateur manque de registres, et la FM-1 perd un sixieme de son temps */
+#define APART static __attribute__((noinline, unused))
 #define CTLN 32                          /* les controles lents bougent toutes les CTLN trames */
 
 static inline float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
@@ -43,7 +45,7 @@ static inline float kdec(float ms) { return p2(-9.97f * (float)CTLN / (SR * 0.00
 static inline float mtof(float n) { return 440.0f * p2((n - 69.0f) / 12.0f); }
 
 typedef struct { float a1, a2, a3, k, s1, s2; } svf_t;
-static inline void svf_set(svf_t *f, float hz, float q)
+APART void svf_set(svf_t *f, float hz, float q)
 {
     float w = 3.1415927f * clampf(hz, 15.0f, 18000.0f) / SR, w2 = w * w;
     float g = w * (1.0f + w2 * (0.3333333f + w2 * (0.1333333f + w2 * (0.0539683f + w2 * 0.06f))));
@@ -87,7 +89,7 @@ static inline float ramp_run(ramp_t *r) { return r->v += r->d; }
 typedef struct { float e, a; uint8_t gate, stage; } env_t;
 static inline void env_on(env_t *v) { v->gate = 1, v->stage = 0; }
 static inline void env_off(env_t *v) { v->gate = 0; }
-static inline void env_tick(env_t *v, float a_ms, float d_ms, float s, float r_ms)
+APART void env_tick(env_t *v, float a_ms, float d_ms, float s, float r_ms)
 {
     float t = v->e;
     if (!v->gate) t *= kdec(r_ms);

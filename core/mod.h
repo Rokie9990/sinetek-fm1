@@ -51,7 +51,7 @@ static inline void mod_note(mod_t *m, float vel)
     m->vel = vel, m->rnd = nz(&m->seed);
     env_on(&m->env);
 }
-static inline void mod_tick(mod_t *m, const sound_t *s, float bpm, float kick)
+APART void mod_tick(mod_t *m, const sound_t *s, float bpm, float kick)
 {
     static const float BARS[11] = {0, 16, 8, 4, 2, 1, .5f, .25f, .125f, .0625f, .03125f};
     float amt[2], src[SRC_N], to[DST_N];
@@ -118,8 +118,8 @@ static __attribute__((noinline, unused)) void mod_head(mod_t *m, const sound_t *
         }
         for (k = 0; k < m->nfast; k++) { int d = m->fd[k]; m->sl[d] = m->slow[d].v + 4 * m->slow[d].d - m->out[d]; }
         for (k = 0; k < m->nfast; k++) m->sl[m->fd[k]] += m->fa[k] * m->l[m->fl[k]].sm;
-        for (i = 0; i < 16; i++) if (m->fmask >> i & 1) m->sl[i] *= .25f, m->slow[i].v += 4 * m->slow[i].d;
-        for (i = 0; i < 4; i++) if (m->has >> (4 * i + M_PITCH) & 1) m->mul[i] = p2(2 * m->out[4 * i + M_PITCH]);
+        { uint32_t w = m->fmask; for (i = 0; w; i++, w >>= 1) if (w & 1) m->sl[i] *= .25f, m->slow[i].v += 4 * m->slow[i].d; }
+        if (m->has & 0x1111u << M_PITCH) for (i = 0; i < 4; i++) if (m->has >> (4 * i + M_PITCH) & 1) m->mul[i] = p2(2 * m->out[4 * i + M_PITCH]);
     }
 }
 static inline void mod_run(mod_t *m, const sound_t *s)

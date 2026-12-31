@@ -4,6 +4,7 @@
 
 const char *const FAM_NAMES[F_N] = {"TRIBE", "HARDTEK", "MENTAL", "MENTALCORE", "ACIDCORE", "GABBER", "FRENCHCORE", "UPTEMPO", "BASSE", "LEAD", "PERC", "SNARE", "SAMPLE", "SYNTHÉ"};
 
+float track_large = 1;
 static void zero(void *p, uint32_t n) { volatile uint8_t *b = p; while (n--) *b++ = 0; }
 void track_init(track_t *t, uint32_t seed)
 {
@@ -19,7 +20,7 @@ static void cut(track_t *t) { t->jump = 1, t->n = 0; }
 void track_patch(track_t *t, const patch_t *p)
 {
     if (p->engine != t->s.t.engine)      /* l'ancien moteur se tait */
-        zero(&t->y, sizeof t->y), zero(&t->k, sizeof t->k), zero(&t->d, sizeof t->d), zero(&t->z, sizeof t->z);
+        zero(&t->y, sizeof t->y), zero(&t->k, sizeof t->k), zero(&t->d, sizeof t->d), zero(&t->z, sizeof t->z), zero(&t->q, sizeof t->q);
     cut(t);
     sound_load(&t->s, p);
 }
@@ -41,9 +42,9 @@ void track_on(track_t *t, float note, float vel, int slide)
 {
     int e = t->s.t.engine, tied = slide && e == ENG_SINE4 && t->y.gate && t->y.g;
     t->vel = .35f + .65f * clampf(vel, 0, 1);
-    if (!tied) mod_note(&t->m, vel);
+    if (!tied) mod_note(&t->m, vel), larsen_hit(&t->la);
     if (e == ENG_SINE4) sine4_on(&t->y, note, vel, slide);
-    else if (e == ENG_KICK) kick3_hit(&t->k, note, 1);
+    else if (e == ENG_KICK) { kick3_hit(&t->k, note, 1); if (t->s.v[P_TAIL] > 0 || t->q.on) queue_hit(&t->q); }
     else if (e == ENG_SAMPLE) smp_hit(&t->z, &t->s, note);
     else drum2_hit(&t->d, e, note, 1);
     t->loud = 1, t->still = 0;
@@ -57,7 +58,23 @@ void patch_sample(patch_t *p, int slot, const char *n)
     patch_init(p, ENG_SAMPLE), p->family = F_SAMPLE, p->p[P_SMP] = (uint8_t)(slot & (SMP_N - 1));
     for (i = 0; i < 16; i++) { if (i == 15 || !n[i]) e = 1; p->name[i] = e ? 0 : n[i]; if (e) while (++i < 16) p->name[i] = 0; }
 }
-static void tick(track_t *t, float bpm, float kick)
+static int alive(const track_t *t)
+{
+    int e = t->s.t.engine;
+    return e == ENG_SINE4 ? sine4_active(&t->y) : e == ENG_KICK ? t->k.on || t->q.on : e == ENG_SAMPLE ? t->z.on : t->d.on;
+}
+/* le filtre d'apres la distorsion : bande, passe-haut, ou les trois bandes d'une voyelle que COUPURE choisit : OU O A E I */
+APART void shape(track_t *t)
+{
+    static const float V[5][3] = {{300, 750, 2400}, {450, 900, 2500}, {780, 1250, 2600}, {430, 2000, 2700}, {270, 2350, 3100}};
+    const float r = t->res * t->res; float x, q; int i;
+    if (t->ft != FT_VOWEL) { svf_set(&t->lp, t->cut, .707f + (t->ft == FT_BAND ? 11 : 3.2f) * r); return; }
+    for (x = 0, q = 80; x < 4 && t->cut > q; x += .25f) q *= 1.32f;              /* a peu pres toute la course du potard */
+    if (x > 0) x -= .25f * clampf((q - t->cut) / (q * .242f), 0, 1);
+    i = x >= 4 ? 3 : (int)x, x -= (float)i, q = 5 + 13 * r;
+    svf_set(&t->lp, V[i][0] + x * (V[i + 1][0] - V[i][0]), q * .8f), svf_set(&t->f2, V[i][1] + x * (V[i + 1][1] - V[i][1]), q * 1.3f), svf_set(&t->f3, V[i][2] + x * (V[i + 1][2] - V[i][2]), q * 1.6f);
+}
+APART void tick(track_t *t, float bpm, float kick)
 {
     const float *v = t->s.v;
     float c, q, a, p, g;
@@ -70,20 +87,23 @@ static void tick(track_t *t, float bpm, float kick)
     c = clampf(v[P_CUT] * p2(4 * t->m.out[DST_CUT]), 30, 18000);
     t->cut += .35f * (c - t->cut);
     q = clampf(v[P_RES] + t->m.out[DST_RES], 0, 1), t->res += .35f * (q - t->res);
-    if (t->cut != t->cset || t->res != t->rset) svf_set(&t->lp, t->cset = t->cut, .707f + 9 * t->res * t->res), t->rset = t->res;
+    if (t->ft != (uint8_t)v[P_FTYPE]) t->ft = (uint8_t)v[P_FTYPE], t->cset = -1;
+    if (t->ft) { if (t->cut != t->cset || t->res != t->rset) shape(t), t->cset = t->cut, t->rset = t->res; }
+    else if (t->cut != t->cset || t->res != t->rset) svf_set(&t->lp, t->cset = t->cut, .707f + 9 * t->res * t->res), t->rset = t->res;
     a = clampf(v[P_DAMT] + .6f * v[P_PLIE] * (1 - v[P_DAMT]) + t->m.out[DST_DIST], 0, 1);
     ramp_to(&t->amt, a, 0);
     t->type = (uint8_t)v[P_DTYPE];
     g = v[P_VOL] * clampf(1 + t->m.out[DST_VOL], 0, 2) * t->vel, p = clampf(v[P_PAN] + t->m.out[DST_PAN], -1, 1);
+    if (t->la.on || v[P_LARS] > 0 || t->m.out[DST_LARS] > 0) {
+        const float n = e == ENG_SINE4 ? t->y.note : e == ENG_KICK ? t->k.root : e == ENG_SAMPLE ? t->z.note : t->d.note;
+        larsen_tick(&t->la, clampf(v[P_LARS] + t->m.out[DST_LARS], 0, 1), clampf(v[P_LTON] + t->m.out[DST_LTON], 0, 1), mtof(n + v[P_TUNE]) * (t->m.has & 1 ? t->m.mul[0] : 1), e == ENG_SINE4 ? t->y.gate : alive(t));
+    }
+    if (e == ENG_KICK) queue_tick(&t->q, v[P_TAIL], v[P_TSWL]);
+    wide_tick(&t->w, v[P_WIDE] * track_large);
     ramp_to(&t->l, g * (p > 0 ? 1 - p : 1), 0), ramp_to(&t->r, g * (p < 0 ? 1 + p : 1), 0);
 }
-static int alive(const track_t *t)
-{
-    int e = t->s.t.engine;
-    return e == ENG_SINE4 ? sine4_active(&t->y) : e == ENG_KICK ? t->k.on : e == ENG_SAMPLE ? t->z.on : t->d.on;
-}
 /* le moteur : k trames dans b->x */
-static void source(track_t *t, work_t *b, int k)
+APART void source(track_t *t, work_t *b, int k)
 {
     const int e = t->s.t.engine; const uint32_t h = t->m.has & 0x3333u; float *ml[4], *lv[4]; int i, j;
     if (e == ENG_SAMPLE) { for (j = 0; j < k; j++) mod_run(&t->m, &t->s), b->x[j] = smp_run(&t->z, &t->m); return; }
@@ -91,11 +111,14 @@ static void source(track_t *t, work_t *b, int k)
     for (i = 0; i < 4; i++) ml[i] = h >> (4 * i) & 1 ? b->ml[i] : 0, lv[i] = h >> (4 * i) & 2 ? b->lv[i] : 0;
     if (!t->m.nfast && !h) mod_skip(&t->m, k); else mod_block(&t->m, &t->s, ml, lv, k);          /* ce qui bouge dans le bloc : la hauteur et le niveau de chaque sinus */
     {   const float *const *a = (const float *const *)ml, *const *c = (const float *const *)lv;
-        if (e == ENG_SINE4) sine4_block(&t->y, b, a, c, k); else if (e == ENG_KICK) kick3_block(&t->k, b, a, c, k); else drum2_block(&t->d, b, a, c, k);
+        if (e == ENG_SINE4) sine4_block(&t->y, b, a, c, k); else if (e == ENG_KICK) {
+            const float ph = t->k.o[2].ph, inc = t->k.o[2].inc.v; const int on = t->k.on;
+            kick3_block(&t->k, b, a, c, k), queue_block(&t->q, b->x, k, on, ph, inc);
+        } else drum2_block(&t->d, b, a, c, k);
     }
 }
 /* 0 DRIVE ; 1 DISTO : dure, de travers ; 2 FUZZ : presque un carre ; 3 FOLD */
-static void dist_block(track_t *t, float *b, int k)
+APART void dist_block(track_t *t, float *b, int k)
 {
     float ddc = t->ddc, ddx = t->ddx, dlp = t->dlp, a = t->amt.v; const float d = t->amt.d; const int type = t->type; int j;
     for (j = 0; j < k; j++) {
@@ -113,17 +136,25 @@ static void dist_block(track_t *t, float *b, int k)
     t->ddc = ddc, t->ddx = ddx, t->dlp = dlp, t->amt.v = a;
 }
 /* apres le moteur : filtre, distorsion, sorties. Une petite boucle par etape : tout tient dans les registres */
-static void after(track_t *t, work_t *w, float *l, float *r, int k)
+APART void after(track_t *t, work_t *w, float *l, float *r, int k)
 {
     float *b = w->x, x, o; int j;
     o = t->jump ? (t->ek.last - b[0]) / .975f : t->ek.off;
     if (o > 1e-7f || o < -1e-7f) for (j = 0; j < k; j++) { if (o > 1e-7f || o < -1e-7f) o *= .975f, b[j] += o; else o = 0; } else o = 0;
     t->ek.off = o, t->ek.last = b[k - 1];
-    {   const float a1 = t->lp.a1, a2 = t->lp.a2, a3 = t->lp.a3; float s1 = t->lp.s1, s2 = t->lp.s2;
+    if (t->la.on) larsen_block(&t->la, b, k);
+    if (!t->ft) {
+        const float a1 = t->lp.a1, a2 = t->lp.a2, a3 = t->lp.a3; float s1 = t->lp.s1, s2 = t->lp.s2;
         for (j = 0; j < k; j++) { float v3 = b[j] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3; s1 = 2 * v1 - s1, s2 = 2 * v2 - s2, b[j] = v2; }
         t->lp.s1 = s1, t->lp.s2 = s2;
     }
     if (t->amt.v <= 0 && t->amt.d <= 0) for (j = 0; j < k; j++) ramp_run(&t->amt); else dist_block(t, b, k);
+    if (t->ft) {
+        float bp, hp; const float g = t->lp.k + .12f;
+        if (t->ft == FT_BAND) for (j = 0; j < k; j++) svf_run(&t->lp, b[j], &bp, &hp), b[j] = bp * g;
+        else if (t->ft == FT_HIGH) for (j = 0; j < k; j++) svf_run(&t->lp, b[j], &bp, &hp), b[j] = hp;
+        else for (j = 0; j < k; j++) { x = b[j]; svf_run(&t->lp, x, &bp, &hp), o = bp * t->lp.k, svf_run(&t->f2, x, &bp, &hp), o += .8f * bp * t->f2.k, svf_run(&t->f3, x, &bp, &hp), b[j] = 1.7f * (o + .45f * bp * t->f3.k) + .1f * x; }
+    }
     if (t->s.t.engine == ENG_KICK) for (j = 0; j < k; j++) b[j] += w->sub[j];             /* le SUB reste propre */
     {   float dc = t->dc, dcx = t->dcx;
         for (j = 0; j < k; j++) x = b[j], dc = x - dcx + .9975f * dc, dcx = x, b[j] = dc;
@@ -134,20 +165,26 @@ static void after(track_t *t, work_t *w, float *l, float *r, int k)
     t->dk.off = o, t->dk.last = b[k - 1], t->jump = 0;
     if (!t->loud) for (j = 0; j < k; j++) if (b[j] > 1e-5f || b[j] < -1e-5f) { t->loud = 1; break; }
     {   float g = t->l.v, h = t->r.v; const float dg = t->l.d, dh = t->r.d;
-        if (g == h && dg == dh) { for (j = 0; j < k; j++) l[j] = r[j] = softlim(b[j] * (g += dg)); h = g; }       /* au milieu : les deux cotes sont les memes */
+        if (t->w.on) {
+            float *s = w->pm, z = 1 / (1 + .3f * t->w.w.v);
+            wide_block(&t->w, b, s, k);
+            for (j = 0; j < k; j++) l[j] = softlim((b[j] + s[j]) * z * (g += dg)), r[j] = softlim((b[j] - s[j]) * z * (h += dh));
+        } else if (g == h && dg == dh) { for (j = 0; j < k; j++) l[j] = r[j] = softlim(b[j] * (g += dg)); h = g; }       /* au milieu : les deux cotes sont les memes */
         else { for (j = 0; j < k; j++) l[j] = softlim(b[j] * (g += dg)); for (j = 0; j < k; j++) r[j] = softlim(b[j] * (h += dh)); }
         t->l.v = g, t->r.v = h;
     }
 }
-void track_render_w(track_t *t, float *l, float *r, int n, float bpm, float kick, work_t *b)
+void track_render_w(track_t *t, float *l, float *r, int n, float bpm, const float *kick, int h, work_t *b)
 {
     int i, j, k;
     for (i = 0; i < n; i += k) {
-        if (!t->n) t->n = CTLN, tick(t, bpm, kick), t->still = !t->loud && !alive(t), t->loud = 0;
-        k = n - i < t->n ? n - i : t->n;
+        if (!t->n) t->n = CTLN, tick(t, bpm, kick[i >= h]), t->still = !t->loud && !alive(t), t->loud = 0;
+        k = i < h ? h - i : n - i;       /* la queue d'un kick depend des coupures : toujours aux memes endroits */
+        if (k > t->n) k = t->n;
         if (t->still) {                  /* seuls les controles lents avancent */
             if (t->m.nfast) { static float *const NON[4]; mod_block(&t->m, &t->s, NON, NON, k); } else mod_skip(&t->m, k);          /* un LFO rapide garde sa place */
-            for (j = 0; j < k; j++) ramp_run(&t->amt), ramp_run(&t->l), ramp_run(&t->r), l[i + j] = r[i + j] = 0;
+            for (j = 0; j < k; j++) l[i + j] = r[i + j] = 0;
+            if (t->amt.d != 0 || t->l.d != 0 || t->r.d != 0) for (j = 0; j < k; j++) ramp_run(&t->amt), ramp_run(&t->l), ramp_run(&t->r);
             t->jump = 0, t->n -= k;
             continue;
         }
@@ -155,7 +192,8 @@ void track_render_w(track_t *t, float *l, float *r, int n, float bpm, float kick
         t->n -= k, source(t, b, k);
         after(t, b, l + i, r + i, k);
     }
-}void track_render(track_t *t, float *l, float *r, int n, float bpm, float kick) { static work_t b; track_render_w(t, l, r, n, bpm, kick, &b); }
+}
+void track_render(track_t *t, float *l, float *r, int n, float bpm, float kick) { static work_t b; const float k[2] = {kick, kick}; track_render_w(t, l, r, n, bpm, k, n, &b); }
 
 /* ---- hasard ---- */
 typedef struct { uint8_t m0, m1, md0, md1, d0, d1, g0, g1, f0, f1, len0, len1; } krange_t;
@@ -246,7 +284,7 @@ void patch_write(const patch_t *p, uint8_t *o)
 int patch_read(patch_t *p, const uint8_t *in, int len)
 {
     patch_t q; int i, e = 0;
-    if ((len != PATCH_BYTES && len != PATCH_OLD && len != PATCH_MID) || in[0] != 'S' || in[1] != 'T' || in[2] != 'K' || in[3] != '1') return 0;
+    if ((len != PATCH_BYTES && len != PATCH_OLD && len != PATCH_MID && len != PATCH_WAV) || in[0] != 'S' || in[1] != 'T' || in[2] != 'K' || in[3] != '1') return 0;
     in += 4;
     for (i = 0; i < 16; i++) {           /* un nom sur, quoi qu'il arrive */
         uint8_t c = *in++;
@@ -256,7 +294,7 @@ int patch_read(patch_t *p, const uint8_t *in, int len)
     q.engine = *in++, q.family = *in++;
     if (q.engine >= (len == PATCH_OLD ? ENG_SAMPLE : ENG_N) || q.family >= F_N) return 0;
     for (i = P_OLD; i < P_N; i++) q.p[i] = PARAMS[i].def;
-    for (i = 0; i < (len == PATCH_OLD ? P_OLD : len == PATCH_MID ? P_MID : P_N); i++) if ((q.p[i] = *in++) > param_max(i)) return 0;
+    for (i = 0; i < (len == PATCH_OLD ? P_OLD : len == PATCH_MID ? P_MID : len == PATCH_WAV ? P_WAV : P_N); i++) if ((q.p[i] = *in++) > param_max(i)) return 0;
     for (i = 0; i < 6; i++) {
         q.c[i].src = *in++, q.c[i].dst = *in++, q.c[i].amt = (int8_t)*in++;
         if (!conn_ok(q.c[i])) return 0;

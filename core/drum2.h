@@ -24,7 +24,7 @@ static inline void drum2_hit(drum2_t *d, int engine, float note, float vel)
     d->engine = (uint8_t)engine, d->note = note, d->vel = vel, d->pe = d->ne = 1, d->na = 0;
     d->on = d->fresh = 1;
 }
-static inline void drum2_tick(drum2_t *d, const sound_t *s, const mod_t *m)
+APART void drum2_tick(drum2_t *d, const sound_t *s, const mod_t *m)
 {
     const float *v = s->v;
     float hz[3], sw, live = 0;
@@ -46,7 +46,7 @@ static inline void drum2_tick(drum2_t *d, const sound_t *s, const mod_t *m)
     d->fresh = 0;
 }
 /* n trames dans b->x ; au bit pres comme drum2_run */
-static inline void drum2_block(drum2_t *d, work_t *b, const float *const *ml, const float *const *lv, int n)
+APART void drum2_block(drum2_t *d, work_t *b, const float *const *ml, const float *const *lv, int n)
 {
     const int c = d->engine == ENG_SNARE ? 2 : 1; svf_t f = d->bf; float ne = d->ne, nl = d->nl.v, bp, hp; int j;
     if (!d->on) { for (j = 0; j < n; j++) b->x[j] = dek(&d->dk, 0); return; }

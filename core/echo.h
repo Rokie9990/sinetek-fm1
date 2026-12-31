@@ -21,7 +21,7 @@ static inline void echo_init(echo_t *e)
     for (i = 0; i < sizeof *e; i++) p[i] = 0;
     e->quiet = ECHO_MAX;
 }
-static inline void echo_run(echo_t *e, const float *s, float *l, float *r, int n, int len)
+APART void echo_run(echo_t *e, const float *s, float *l, float *r, int n, int len)
 {
     int i, any = 0;
     for (i = 0; i < n; i++) if (s[i] != 0) any = 1;

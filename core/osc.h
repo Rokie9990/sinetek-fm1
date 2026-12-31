@@ -37,7 +37,7 @@ static inline void osc_tick(osc_t *o, const sound_t *s, const mod_t *m, int i, f
     ramp_to(&o->fb, pur ? 0 : clampf(.6f * b * b * s->v[P_MORD], 0, 1.2f) * .5f, snap);
 }
 /* a appeler si ce sinus en module un autre, a la frequence fc */
-static inline void osc_index(osc_t *o, const sound_t *s, float fc, float fm, int snap)
+APART void osc_index(osc_t *o, const sound_t *s, float fc, float fm, int snap)
 {
     ramp_to(&o->k, 1.5f * s->v[P_MORD], snap);
     ramp_to(&o->lim, s->v[P_DIRTY] > 0 ? 4 : pm_limit(fc, fm), snap);
@@ -84,6 +84,10 @@ ALWAYS void osc_core(osc_t *o, int n, const float *ml, const float *lv, const fl
     }
     o->ph = ph, o->y1 = y1, o->y2 = y2, o->x = x, o->inc.v = inc, o->lev.v = lev, o->shp.v = shp, o->fb.v = fb, o->env.e = e, o->k.v = k, o->lim.v = l;
 }
+/* les cas qui reviennent le plus dans un morceau charge, chacun sa boucle, dans sa fonction */
+APART void osc_wpm(osc_t *o, int n, const float *pm, float *out) { osc_core(o, n, 0, 0, pm, out, 1, 0, 0, 0, 0); }                                     /* une onde modulee */
+APART void osc_mlv(osc_t *o, int n, const float *ml, const float *lv, float *out) { osc_core(o, n, ml, lv, 0, out, 0, 0, 0, 1, 1); }                   /* un modulateur qui bouge */
+APART void osc_mfb(osc_t *o, int n, const float *ml, const float *lv, float *out) { osc_core(o, n, ml, lv, 0, out, 0, 1, 0, 1, 1); }                   /* le meme, avec feedback */
 static __attribute__((noinline, unused)) void osc_block(osc_t *o, int n, const float *ml, const float *lv, const float *pm, int mod, float *out)
 {
     const int f = o->shp.v != 0 || o->shp.d != 0, b = o->fb.v != 0 || o->fb.d != 0, m = ml || lv;
@@ -93,6 +97,8 @@ static __attribute__((noinline, unused)) void osc_block(osc_t *o, int n, const f
     }
     if (!f && b && !m && !o->w && !mod && !pm) { osc_core(o, n, 0, 0, 0, out, 0, 1, 0, 0, 0); return; }          /* la scie acide */
     if (!f && !b && !mod && !pm) { osc_core(o, n, ml, lv, 0, out, 1, 0, 0, 1, 0); return; }                        /* un synthe qui vibre */
+    if (!f && !b && !m && !mod) { osc_wpm(o, n, pm, out); return; }              /* ici o->w n'est pas un sinus, et pm existe */
+    if (!f && !pm && !o->w && mod) { if (b) osc_mfb(o, n, ml, lv, out); else osc_mlv(o, n, ml, lv, out); return; }
     if (mod) osc_core(o, n, ml, lv, pm, out, 1, 1, 1, 1, 1); else osc_core(o, n, ml, lv, pm, out, 1, 1, 1, 1, 0);
 }
 /* la phase ajoutee au sinus module, en cycles */

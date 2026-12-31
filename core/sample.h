@@ -35,7 +35,7 @@ void smp_choke(smp_t *z);                                /* arret : le son s'ete
 void smp_tick(smp_t *z, const sound_t *s, const mod_t *m);
 float smp_next(smp_t *z);                                /* la trame suivante du sample, dans l'ordre de lecture */
 
-static inline float smp_run(smp_t *z, const mod_t *m)
+APART float smp_run(smp_t *z, const mod_t *m)
 {
     float x, r, a, b, c, l, f;
     if (!z->on) return dek(&z->dk, 0);

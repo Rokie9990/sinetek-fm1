@@ -28,7 +28,7 @@ static inline void kick3_hit(kick3_t *k, float root, float vel)
     k->on = k->fresh = 1;
 }
 static inline float drive_gain(float a) { return 1 + 23 * a * a; }
-static inline void kick3_tick(kick3_t *k, const sound_t *s, const mod_t *m)
+APART void kick3_tick(kick3_t *k, const sound_t *s, const mod_t *m)
 {
     const float *v = s->v, *b = &v[P_S1], *q = b + O_N, *u = q + O_N;
     float sw, h1, h2, d1 = v[P_D1] + .6f * v[P_PLIE] * (1 - v[P_D1]);
@@ -61,7 +61,7 @@ static inline void kick3_tick(kick3_t *k, const sound_t *s, const mod_t *m)
     k->fresh = 0;
 }
 /* n trames dans b->x, et le SUB dans b->sub ; au bit pres comme kick3_run */
-static inline void kick3_block(kick3_t *k, work_t *b, const float *const *ml, const float *const *lv, int n)
+APART void kick3_block(kick3_t *k, work_t *b, const float *const *ml, const float *const *lv, int n)
 {
     svf_t q1 = k->q1, q2 = k->q2, lp = k->lp; float g1 = k->g1.v, g2 = k->g2.v, n1 = k->n1.v, n2 = k->n2.v, b1 = k->b1.v, b2 = k->b2.v, ck = k->ck, dc = k->dc, dcx = k->dcx, left = k->left, gate = k->gate, bp, hp; int j;
     if (!k->on) { for (j = 0; j < n; j++) b->sub[j] = dek(&k->ds, 0), b->x[j] = dek(&k->dk, 0); return; }
